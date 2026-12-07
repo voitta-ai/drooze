@@ -1,0 +1,4 @@
+pyobjc-framework-ApplicationServices
+pyobjc-framework-Quartz
+pyobjc-framework-Cocoa
+python-dotenv
