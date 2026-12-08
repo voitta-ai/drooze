@@ -1,13 +1,20 @@
 #!/bin/bash
 # Start everything Сыроежкина needs and play: OBS (her camera), the capture service (her ears), the agent.
 #
-#   evening/play.sh               # the game: Zoom, private intro to the host, banter, camera
-#   evening/play.sh --observe     # extra arguments go to the agent (here: save nothing to the site)
+#   evening/play.sh game              # the game's meeting (ZOOM_MEETING): intro to the host, banter, camera
+#   evening/play.sh test              # the test meeting (ZOOM_TEST_MEETING), never the game's
+#   evening/play.sh test --observe    # extra arguments go to the agent (here: save nothing to the site)
 #
 # Run it from a terminal that has Accessibility and Screen & System Audio Recording permissions.
 # OBS and the capture service keep running after the agent stops; `capturectl stop` stops the latter.
 # The profile holds the model keys; it is loaded before strict mode, which its completion scripts do not survive.
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+case "${1:-}" in
+  game) MODE=() ;;
+  test) MODE=(--test) ;;
+  *) echo "usage: $0 game|test [agent arguments...]   (the meeting is always named: tests never use the game's)"; exit 2 ;;
+esac
+shift
 source ~/.bash_profile >/dev/null 2>&1 || true
 set -euo pipefail
 cd "$REPO"
@@ -28,4 +35,4 @@ if ! curl -s -m 2 -o /dev/null http://127.0.0.1:8765/; then
   curl -s -m 2 -o /dev/null http://127.0.0.1:8765/ || { echo "the capture service did not come up: see ${CAPTURE%/*}/capture.log"; exit 1; }
 fi
 
-exec .venv/bin/python -m evening --zoom --chat-intro --banter --camera "$@"
+exec .venv/bin/python -m evening --zoom --chat-intro --banter --camera "${MODE[@]}" "$@"

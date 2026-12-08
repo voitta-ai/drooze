@@ -56,7 +56,7 @@ its answers. It is kept apart from `drooze/` until it is clear what the game sty
 
 ```
 source ~/.bash_profile
-evening/play.sh   # starts OBS and the capture service if needed, then the agent; extra arguments go to it
+evening/play.sh game   # or `test` for our own meeting; starts OBS and the capture service if needed, then the agent; extra arguments go to it
 ```
 
 The player is Сыроежкина, a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the

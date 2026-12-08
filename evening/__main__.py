@@ -381,6 +381,8 @@ def main():
     p.add_argument("--zoom-host", help="host of the meeting link, such as us02web.zoom.us; default: ZOOM_HOST from .env")
     p.add_argument("--meeting", help="meeting ID to join (implies --zoom); default: ZOOM_MEETING from .env when --zoom is given")
     p.add_argument("--passcode", default=None, help="default: ZOOM_PASSCODE from .env")
+    p.add_argument("--test", action="store_true",
+                   help="use the test meeting (ZOOM_TEST_HOST, ZOOM_TEST_MEETING, ZOOM_TEST_PASSCODE), never the game's")
     p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
     p.add_argument("--camera", action="store_true",

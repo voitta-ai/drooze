@@ -133,7 +133,7 @@ $12.9 of OpenRouter credit was left on 2026-12-08.
 ## Start (game Mac)
 
 ```
-evening/play.sh            # OBS, capture service, then the agent; `evening/play.sh --observe` saves nothing
+evening/play.sh game       # OBS, capture, agent; `evening/play.sh test` uses ZOOM_TEST_MEETING, never the game room
 ```
 
 ## After the game
