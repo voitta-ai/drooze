@@ -30,6 +30,23 @@ fi
 if ! pgrep -xq OBS; then
   echo "starting OBS (her camera)"
   open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam
+  sleep 5
+fi
+
+# OBS can come up without starting its virtual camera; Zoom then shows nothing, or falls back to the FaceTime camera.
+vcam_on() {
+  local log
+  log=$(ls -t ~/Library/Application\ Support/obs-studio/logs/*.txt 2>/dev/null | head -1)
+  [ -n "$log" ] && grep -E '==== Virtual Camera (Start|Stop)' "$log" | tail -1 | grep -q Start
+}
+CAMERA=(--camera)
+if ! vcam_on; then
+  echo "OBS's virtual camera is not running: click Start Virtual Camera in OBS (waiting 60 s)"
+  for _ in $(seq 1 60); do vcam_on && break; sleep 1; done
+  if ! vcam_on; then
+    echo "still not running: she joins with video off"
+    CAMERA=()
+  fi
 fi
 
 if ! curl -s -m 2 -o /dev/null http://127.0.0.1:8765/; then
@@ -42,4 +59,4 @@ if ! curl -s -m 2 -o /dev/null http://127.0.0.1:8765/; then
   curl -s -m 2 -o /dev/null http://127.0.0.1:8765/ || { echo "the capture service did not come up: see ${CAPTURE%/*}/capture.log"; exit 1; }
 fi
 
-exec .venv/bin/python -m evening --zoom --chat-intro --banter --camera "${MODE[@]}" "$@"
+exec .venv/bin/python -m evening --zoom --chat-intro --banter ${CAMERA[@]+"${CAMERA[@]}"} ${MODE[@]+"${MODE[@]}"} "$@"
