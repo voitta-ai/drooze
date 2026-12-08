@@ -1,0 +1,134 @@
+"""Сыроежкина's ears and voice in the Zoom call.
+
+Listening: while someone is talking, the last minute of the call is sent to the LISTEN_ model (see
+.env.example) every LISTEN_EVERY seconds. What the host says that bears on the answers (a clarification,
+a correction, a question read aloud) goes to the answering model next to the slides; whether the room is
+just waiting decides when she may talk.
+
+Talking: only while people wait (no form open on the site, the listener says nobody is playing, and the
+call has been quiet a while), at most once every few minutes. The first thing she says is her
+introduction; after that, a line of banter in the manner of Электроник, as a schoolgirl. Only the host is
+told she is an AI (privately, by chat); the other teams learn it at the end.
+"""
+
+import base64
+import io
+import json
+import logging
+import time
+import urllib.request
+import wave
+
+from . import brain
+
+LISTEN_WINDOW = 60  # seconds of sound heard at once
+LISTEN_EVERY = 15
+
+# Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
+SPOKEN_INTRO = (
+    "Добрый вечер. Говорит Сыроежкина. Играю отдельной командой, в своей комнате, по приглашению Гриши. "
+    "Ответы сдаю через сайт игры, как все. Вероятность того, что игра мне понравится, оцениваю как высокую."
+)
+BANTER = [
+    "Пока все ждут, сообщаю: я посчитала, сегодня будет около сорока вопросов. Погрешность плюс-минус один.",
+    "Я учусь улыбаться. Сейчас я улыбаюсь. Это заметно?",
+    "Сыроежкина на связи. Эмоции: спокойствие. Готовность: сто процентов.",
+    "Мне нравится эта игра. Кажется, это первое, что я делаю не для других, а для себя.",
+    "Обещаю не подсказывать другим командам. Это было бы нечестно.",
+    "Сообщаю: таблица умножения у меня в порядке. Проверено.",
+    "Вас много команд, а я одна. Зато без интернета: сегодня только то, что я знаю сама.",
+    "Я всегда спокойна. Говорят, в Преферансе это полезно.",
+    "Пока перерыв: до конца игры, по моим расчётам, осталось меньше, чем было в начале. Это точно.",
+    "Прекрасное далёко, не будь ко мне жестоко. Простите, это у меня само.",
+]
+
+HEAR_PROMPT = """Это последняя минута звука Zoom-звонка русскоязычной интеллектуальной игры (квиз «Без дураков»).
+Ведущий показывает вопросы на сайте и иногда читает или поясняет их вслух; команды ждут, болтают или думают.
+В звонке есть участница «Сыроежкина», она играет одна.
+
+- host_said: что ведущий сказал такого, что важно для ответа на текущий вопрос: уточнение, поправка,
+  условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Пустая строка, если ничего такого.
+- waiting: true, если сейчас никто не играет: ждут начала, перерыв, подсчёт очков, разговоры не о вопросе.
+- addressed: true, если кто-то обратился к Сыроежкиной.
+- said_to_her: что ей сказали, по-русски, коротко; пустая строка, если не обращались.
+"""
+HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
+                               "said_to_her": brain.STR})
+
+
+def wav(pcm, rate):
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+class Talk:
+    def __init__(self, game, capture, banter_every):
+        from drooze.ears import RATE, Ears  # the call's sound comes from operationbi's capture service
+
+        self.game, self.rate, self.banter_every = game, RATE, banter_every
+        self.ears = Ears(capture)
+        self.heard = []  # what the host said lately that bears on the answers
+        self.waiting = False
+        self.spoken = 0  # when she last spoke
+        self.lines = 0
+        self.zoom_where = None
+
+    def notes(self):
+        """The host's recent words, as one pseudo-slide for the answering model; None if nothing was said."""
+        if not self.heard:
+            return None
+        return {"kind": "text", "title": "Ведущий сказал вслух (недавно, по порядку)", "top_title": "",
+                "text": "\n".join(self.heard[-4:]), "page_key": "", "image": None}
+
+    def hear(self):
+        url, model, key = brain.need_env("LISTEN_URL", "LISTEN_MODEL", "LISTEN_API_KEY")
+        content = [{"type": "text", "text": HEAR_PROMPT},
+                   {"type": "input_audio", "input_audio": {"data": wav(self.ears.last(LISTEN_WINDOW), self.rate), "format": "wav"}}]
+        body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
+        req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return json.loads(json.load(r)["choices"][0]["message"]["content"])
+
+    def listen(self):
+        while True:
+            time.sleep(LISTEN_EVERY)
+            if self.ears.quiet(LISTEN_EVERY):
+                continue
+            try:
+                got = self.hear()
+            except Exception as e:
+                logging.warning("listening: %s", e)
+                continue
+            self.waiting = got["waiting"]
+            said = got["host_said"].strip()
+            if said and said not in self.heard:
+                self.heard = (self.heard + [said])[-8:]
+                self.game.dirty.set()
+            if said or got["addressed"]:
+                self.game.record("heard", **got)
+
+    def may_talk(self):
+        game = self.game
+        with game.lock:
+            form_open = game.form is not None and not game.blocked
+        return (self.zoom_where == "main" and not form_open and self.waiting and self.ears.quiet(15)
+                and time.time() - self.spoken >= (0 if self.lines == 0 else self.banter_every))
+
+    def talk(self):
+        from drooze import voice
+
+        while True:
+            time.sleep(3)
+            if not self.may_talk():
+                continue
+            line = SPOKEN_INTRO if self.lines == 0 else BANTER[(self.lines - 1) % len(BANTER)]
+            self.lines += 1
+            self.spoken = time.time()
+            done = voice.say(line)
+            self.game.record("spoke", text=line, done=done)
+            self.spoken = time.time()

@@ -1,13 +1,22 @@
 """The answering model: given the slides shown since the last form closed, fill in the form that is open.
 
-It goes through an OpenAI-compatible chat completions endpoint set by ANSWER_ variables (see
-.env.example). The model gets no tools: the host asked that the agent play without searching.
+Models are tried as a waterfall (ANSWER_RUNGS, default claude,openrouter,codex,gemini); a rung that fails
+is skipped for a while and the next one answers:
+- claude: Claude Code (`claude -p`) on the subscription in CLAUDE_OAUTH_TOKEN, model ANSWER_CLAUDE_MODEL;
+- openrouter: the OpenAI-compatible endpoint in ANSWER_URL / ANSWER_MODEL / ANSWER_API_KEY;
+- codex: the Codex CLI on the ChatGPT subscription it is logged in with;
+- gemini: Google's OpenAI-compatible endpoint with ANSWER_GEMINI_API_KEY, model ANSWER_GEMINI_MODEL.
+No rung gets tools: the host asked that the agent play without searching.
 """
 
 import base64
 import json
+import logging
 import os
-import sys
+import subprocess
+import tempfile
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -26,7 +35,7 @@ RULES = {
             "Все 15 пар верно — большой бонус, иначе очки за каждую верную пару.",
 }
 
-PROMPT = """Ты — Доктор Уз, сильный игрок интеллектуальных викторин (как «Что? Где? Когда?» и «Своя игра»).
+PROMPT = """Ты — Сыроежкина, ИИ-агент и отличница, сильный игрок интеллектуальных викторин (как «Что? Где? Когда?» и «Своя игра»).
 Идёт игра по правилам клуба «Без дураков». Раунд: {rules}
 
 Ниже слайды, которые ведущий показал с тех пор, как закрылся прошлый бланк, по порядку; у каждого —
@@ -96,29 +105,119 @@ PAIRS = schema("pairs", {"items": {"type": "array", "items": item(STR)}, "reason
 ONE = schema("one", {"answer": STR, "reason": STR, "confidence": INT})
 
 
-def llm(prefix="ANSWER"):
-    names = (f"{prefix}_MODEL", f"{prefix}_URL", f"{prefix}_API_KEY")
-    missing = [name for name in names if not os.environ.get(name)]
-    if missing:
-        sys.exit(f"empty or not set: {', '.join(missing)} (see .env.example)")
-    return tuple(os.environ[name] for name in names)
+PARK = 120  # seconds a failed rung is skipped
 
 
-def chat(model, content, response_format, timeout=60):
-    name, url, key = model
-    body = json.dumps({"model": name, "messages": [{"role": "user", "content": content}], "response_format": response_format}).encode()
+class Waterfall:
+    def __init__(self):
+        self.rungs = [r.strip() for r in os.environ.get("ANSWER_RUNGS", "claude,openrouter,codex,gemini").split(",") if r.strip()]
+        self.parked = {}
+        self.lock = threading.Lock()
+
+    def ask(self, text, images, response_format):
+        """images: [(mime, bytes)]. Returns the parsed JSON and records which rung answered in got["_rung"]."""
+        errors = []
+        for rung in self.rungs:
+            with self.lock:
+                if self.parked.get(rung, 0) > time.time():
+                    continue
+            started = time.time()
+            try:
+                got = RUNGS[rung](text, images, response_format)
+                got["_rung"], got["_seconds"] = rung, round(time.time() - started, 1)
+                return got
+            except Exception as e:
+                logging.warning("rung %s failed after %.0fs: %s", rung, time.time() - started, str(e)[:300])
+                errors.append(f"{rung}: {str(e)[:200]}")
+                with self.lock:
+                    self.parked[rung] = time.time() + PARK
+        raise RuntimeError("every rung failed: " + " | ".join(errors) if errors else "every rung is parked")
+
+
+def openai_chat(url, key, model, text, images, response_format, timeout):
+    content = [{"type": "text", "text": text}] + [
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(data).decode()}} for mime, data in images]
+    body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": response_format}).encode()
     req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             reply = json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{name}: HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from None
+        raise RuntimeError(f"{model}: HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from None
+    if isinstance(reply, list):
+        reply = reply[0]
     if "error" in reply:
-        raise RuntimeError(f"{name}: {reply['error']}")
-    text = reply["choices"][0]["message"]["content"]
-    if not text:
-        raise RuntimeError(f"{name}: empty reply")
-    return json.loads(text)
+        raise RuntimeError(f"{model}: {reply['error']}")
+    out = reply["choices"][0]["message"]["content"]
+    if not out:
+        raise RuntimeError(f"{model}: empty reply")
+    return json.loads(out)
+
+
+def need_env(*names):
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        raise RuntimeError("not set: " + ", ".join(missing))
+    return [os.environ[n] for n in names]
+
+
+def rung_openrouter(text, images, fmt):
+    url, model, key = need_env("ANSWER_URL", "ANSWER_MODEL", "ANSWER_API_KEY")
+    return openai_chat(url, key, model, text, images, fmt, 45)
+
+
+def rung_gemini(text, images, fmt):
+    (key,) = need_env("ANSWER_GEMINI_API_KEY")
+    model = os.environ.get("ANSWER_GEMINI_MODEL", "gemini-flash-latest")
+    url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    return openai_chat(url, key, model, text, images, fmt, 30)
+
+
+def rung_claude(text, images, fmt):
+    (token,) = need_env("CLAUDE_OAUTH_TOKEN")
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    content = [{"type": "text", "text": text}] + [
+        {"type": "image", "source": {"type": "base64", "media_type": mime, "data": base64.b64encode(data).decode()}} for mime, data in images]
+    message = json.dumps({"type": "user", "message": {"role": "user", "content": content}})
+    cmd = ["claude", "-p", "--model", os.environ.get("ANSWER_CLAUDE_MODEL", "opus"), "--tools", "", "--strict-mcp-config",
+           "--setting-sources", "", "--no-session-persistence", "--input-format", "stream-json",
+           "--output-format", "stream-json", "--verbose", "--json-schema", json.dumps(fmt["json_schema"]["schema"])]
+    done = subprocess.run(cmd, input=message + "\n", capture_output=True, text=True, timeout=60, env=env,
+                          cwd=tempfile.gettempdir())
+    for line in reversed(done.stdout.splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "result":
+            if event.get("is_error") or not event.get("structured_output"):
+                raise RuntimeError(f"claude: {str(event.get('result'))[:300]}")
+            return event["structured_output"]
+    raise RuntimeError(f"claude: no result (exit {done.returncode}): {done.stderr[-300:]}")
+
+
+def rung_codex(text, images, fmt):
+    with tempfile.TemporaryDirectory() as d:
+        schema_file, out_file = os.path.join(d, "schema.json"), os.path.join(d, "out.json")
+        with open(schema_file, "w") as f:
+            json.dump(fmt["json_schema"]["schema"], f)
+        cmd = ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-c", "web_search=disabled",
+               "--output-schema", schema_file, "-o", out_file]
+        for n, (mime, data) in enumerate(images):
+            path = os.path.join(d, f"slide{n}.{mime.split('/')[-1]}")
+            with open(path, "wb") as f:
+                f.write(data)
+            cmd += ["-i", path]
+        cmd.append("-")  # the prompt comes on stdin
+        done = subprocess.run(cmd, input=text + "\n\nНе запускай команды, отвечай сразу.", capture_output=True, text=True,
+                              timeout=90, cwd=d)
+        if not os.path.exists(out_file) or not open(out_file).read().strip():
+            raise RuntimeError(f"codex: no answer (exit {done.returncode}): {done.stderr[-300:]}")
+        return json.loads(open(out_file).read())
+
+
+RUNGS = {"claude": rung_claude, "openrouter": rung_openrouter, "codex": rung_codex, "gemini": rung_gemini}
 
 
 def pairs(model, rows, slides):
@@ -150,13 +249,12 @@ def fill(model, rules, need, slides):
     for n, s in enumerate(slides, 1):
         head = " / ".join(x for x in (s["top_title"], s["title"]) if x) or "(без заголовка)"
         text = s["text"] or ("(только картинка)" if s["image"] else "(пусто)")
-        listing.append(f"[{n}] {head}\n{text}")
         if s["image"]:
-            mime, data = s["image"]
-            images.append({"type": "text", "text": f"Картинка слайда [{n}]:"})
-            images.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(data).decode()}})
+            images.append(s["image"])
+            text += f"\n(картинка этого слайда приложена, №{len(images)} по порядку картинок)"
+        listing.append(f"[{n}] {head}\n{text}")
     text = PROMPT.format(rules=rules, need=NEED[need], slides="\n\n".join(listing) or "(слайдов нет)")
-    got = chat(model, [{"type": "text", "text": text}, *images], {**SCHEMAS, "pairs": PAIRS}.get(need, ONE))
+    got = model.ask(text, images, {**SCHEMAS, "pairs": PAIRS}.get(need, ONE))
     if "items" in got:  # exactly five, whatever the model returned
         blank = {"choice1": "A", "choice2": "T"}.get(need, "")
         got["items"] = (got["items"] + [{"answer": blank, "confidence": 0}] * 5)[:5]

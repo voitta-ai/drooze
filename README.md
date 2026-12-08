@@ -56,8 +56,20 @@ its answers. It is kept apart from `drooze/` until it is clear what the game sty
 
 ```
 source ~/.bash_profile
-.venv/bin/python -m evening --zoom --chat-intro
+~/g/git.debedb/operationbi/capture/capturectl start --host 127.0.0.1   # for --listen and --banter
+.venv/bin/python -m evening --zoom --chat-intro --banter
 ```
+
+The player is Сыроежкина, a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
+host is told she is an AI (`--chat-intro`, privately); the other teams learn it at the end, and no line she
+says claims she is a person.
+
+Answers come from a waterfall of models (`ANSWER_RUNGS`): Claude Opus through Claude Code on the
+subscription in `CLAUDE_OAUTH_TOKEN`, then OpenRouter, then the Codex CLI on its ChatGPT login, then Gemini.
+A rung that fails is skipped for two minutes. `--listen` sends the last minute of the call to the `LISTEN_`
+model while someone talks, and passes what the host says aloud to the answers. `--banter` speaks her
+introduction and then a line of banter (Milena's voice, into BlackHole) while people wait: no form open,
+the room idle and quiet, at most every `--banter-every` seconds.
 
 The site pushes the slide on show, the open answer form, the timer and the block that closes the form.
 The agent loads each pushed slide, fills in the open form with the answering model (no tools, no search),
@@ -76,4 +88,5 @@ host hands them out. Until then, and always with `--observe`, answers are only l
 |---|---|
 | `evening/__main__.py` | the game: site events, forms, wagers, Zoom |
 | `evening/site.py` | the site's socket.io feed, slides, login and answer forms |
-| `evening/brain.py` | the answering model, one form at a time |
+| `evening/brain.py` | the answering waterfall, one form at a time |
+| `evening/talk.py` | listening to the call, and her introduction and banter |

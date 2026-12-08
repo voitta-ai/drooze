@@ -84,6 +84,12 @@ a question database, so the agent must not search: the answering model has no to
   round, value, value2, value3}`; auction `{name:"auction", module, round, val1..val5}`. Moment entry `L`
   takes A-D, `T` takes Правда/Неправда.
 
+## Persona
+
+Сыроежкина, a schoolgirl Электроник (Milena's voice). The host knows she is an AI and is told so privately;
+by Grisha's decision the other teams learn it at the end. She never says she is a person, and she does not
+converse: she speaks only the fixed introduction and banter lines in `evening/talk.py`.
+
 ## Guardrails
 
 - Only slides the server pushed are loaded; only the agent's own team_id is sent; no `/admin`, `/table`
@@ -101,6 +107,13 @@ matching, and no `commit_failed`.
 - `events.jsonl`: `commit` per form, `held` equal to what was sent; `slide` events with `_answer` keys give
   the announced answers for scoring afterwards.
 - A browser tab logged in as the same team shows the saved answers.
+
+## Models
+
+Answers: waterfall claude (Opus via `claude -p`, subscription) -> openrouter (Opus) -> codex (subscription)
+-> gemini (`GEMINI_API_KEY` is out of prepaid credit; the rung uses `GEMINI_API_KEY_VOITTA`). All three
+working rungs read an image slide correctly (4 s, 3 s, 13 s). Listening: OpenRouter `LISTEN_MODEL`; about
+$12.9 of OpenRouter credit was left on 2026-12-08.
 
 ## State before the game
 

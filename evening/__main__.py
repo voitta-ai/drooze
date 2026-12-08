@@ -1,4 +1,4 @@
-"""Др. Уз at «Вечерний Зум»: plays an Аскеров-style game (Выбор, Преферанс, Аукцион, Разоблачение, Момент истины)
+"""Сыроежкина at «Вечерний Зум»: plays an Аскеров-style game (Выбор, Преферанс, Аукцион, Разоблачение, Момент истины)
 as its own team through the game site evening-zoom.club, and optionally sits in the Zoom call.
 
 The site pushes every team the slide on show, the answer form that is open, the timer and the block
@@ -25,11 +25,14 @@ from . import brain
 from .site import Site
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPOKEN_NAME = "Доктор Уз"
+SPOKEN_NAME = "Сыроежкина"
+# Сыроежкина: a schoolgirl take on Электроник. Calm, exact, polite, a little literal, and keen to become human.
+# This message goes privately to the host, who knows; the other teams learn she is an AI at the end.
 CHAT_INTRO = (
-    f"Добрый вечер! Я {SPOKEN_NAME}, ИИ-агент, не человек, по приглашению Гриши играю отдельной командой "
-    "в своей комнате. Ответы сдаю через сайт игры, как все команды. Чат я не читаю: если что-то нужно, "
-    "скажите, пожалуйста, Грише."
+    f"Добрый вечер. Я {SPOKEN_NAME}, ИИ-агент, то есть не человек, хотя очень стараюсь. Играю отдельной командой "
+    "из одного участника, в своей комнате, по приглашению Гриши. Ответы сдаю через сайт игры, как все команды. "
+    "Чат я не читаю: если что-то нужно, скажите, пожалуйста, Грише. Вероятность того, что игра мне понравится, "
+    "оцениваю как высокую."
 )
 EXCHANGE_BETS = [100, 300, 500, 700, 1000]
 TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
@@ -40,7 +43,7 @@ KEEP_SLIDES = 15  # the most slides the model is shown at once
 class Game:
     def __init__(self, args, day):
         self.args, self.day = args, day
-        self.model = brain.llm("ANSWER")
+        self.model = brain.Waterfall()
         self.site = Site(self.on_event)
         self.lock = threading.Lock()
         self.dirty = threading.Event()
@@ -50,6 +53,7 @@ class Game:
         self.blocked = False
         self.saved = {}  # form key -> the value last saved for it
         self.login_tried = None
+        self.talk = None  # ears and voice in the call, with --listen
         self.revealed = set()  # riddles of Разоблачение already answered
 
     def record(self, event, **fields):
@@ -148,6 +152,9 @@ class Game:
             self.dirty.clear()
             with self.lock:
                 form, blocked, slides = self.form, self.blocked, [s for _, s in self.slides]
+            notes = self.talk.notes() if self.talk else None
+            if notes:
+                slides.append(notes)
             if not form or blocked:
                 continue
             try:
@@ -297,6 +304,8 @@ class Game:
             zoom.accept_prompts()
         self.record("zoom_joined", name=args.name)
         time.sleep(3)
+        if args.banter and not zoom.set_audio_devices():  # her speech is played into the microphone Zoom listens to
+            self.record("audio_devices_not_set")
         zoom.set_muted(True)
         introduced, where = not args.chat_intro, None
         while True:
@@ -307,6 +316,8 @@ class Game:
                 if now != where:
                     self.record("zoom", was=where, now=now)
                     where = now
+                    if self.talk:
+                        self.talk.zoom_where = now
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
                     introduced = True
                     self.record("chat_intro", sent=zoom.chat(CHAT_INTRO))
@@ -321,8 +332,12 @@ def main():
     p.add_argument("--zoom-host", help="host of the meeting link, such as us02web.zoom.us; default: ZOOM_HOST from .env")
     p.add_argument("--meeting", help="meeting ID to join (implies --zoom); default: ZOOM_MEETING from .env when --zoom is given")
     p.add_argument("--passcode", default=None, help="default: ZOOM_PASSCODE from .env")
-    p.add_argument("--name", default="Др. Уз", help="Zoom display name (default: %(default)s)")
+    p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
+    p.add_argument("--listen", action="store_true", help="hear the call (operationbi's capture service) for what the host says aloud")
+    p.add_argument("--banter", action="store_true", help="speak the introduction and banter while people wait (implies --listen and --zoom)")
+    p.add_argument("--banter-every", type=int, default=300, help="seconds between banter lines at least (default: %(default)s)")
+    p.add_argument("--capture", default="http://127.0.0.1:8765", help="operationbi capture service (default: %(default)s)")
     p.add_argument("--double-at", type=int, default=90, help="Выбор: double a question at this confidence (default: %(default)s)")
     p.add_argument("--pref-order", type=int, default=4, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
     p.add_argument("--auction-bid", type=int, default=100, help="Аукцион: bid per theme (default: %(default)s)")
@@ -333,6 +348,8 @@ def main():
 
     load_dotenv(os.path.join(ROOT, ".env"))
     args.passcode = args.passcode or os.environ.get("ZOOM_PASSCODE")
+    if args.banter:
+        args.listen = args.zoom = True
     args.zoom_host = args.zoom_host or os.environ.get("ZOOM_HOST") or "zoom.us"
     if args.zoom:
         args.meeting = args.meeting or os.environ.get("ZOOM_MEETING")
@@ -341,6 +358,13 @@ def main():
     logging.basicConfig(format="%(asctime)s %(message)s", level=logging.INFO,
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(day, "evening.log"))])
     game = Game(args, day)
+    if args.listen:
+        from .talk import Talk
+
+        game.talk = Talk(game, args.capture, args.banter_every)
+        threading.Thread(target=game.talk.listen, daemon=True).start()
+        if args.banter:
+            threading.Thread(target=game.talk.talk, daemon=True).start()
     if args.zoom or args.meeting:
         threading.Thread(target=game.zoom, daemon=True).start()
     threading.Thread(target=game.watch_login, daemon=True).start()
