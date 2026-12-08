@@ -83,10 +83,10 @@ the agent. Ctrl-C stops the agent only: leave the meeting in Zoom too.
 ### Each run
 
 Run `evening/play.sh test --observe` first and admit her from the waiting room: her tile shows the
-portrait, her microphone is BlackHole (the log says `audio_devices_set`), she says "Привет, это Милена Сыроежкина" once
-the call is quiet, and when you speak to her ("Милена, ты нас слышишь?") she answers. Then `evening/play.sh game` for the game.
+portrait, her microphone is BlackHole (the log says `audio_devices_set`), she says "Привет, это Сыроежкина" once
+the call is quiet, and when you speak to her ("Сыроежкина, как тебя зовут?") she answers. Then `evening/play.sh game` for the game.
 
-The player is Милена Сыроежкина (Milena after her voice), a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
+The player is Сыроежкина (first name Милена, after her voice, said only when asked), a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
 host is told she is an AI (`--chat-intro`, privately); the other teams learn it at the end, and no line she
 says claims she is a person.
 

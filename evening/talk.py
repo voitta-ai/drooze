@@ -5,7 +5,7 @@ Listening: while someone is talking, the last minute of the call is sent to the 
 a correction, a question read aloud) goes to the answering model next to the slides; being spoken to is her cue
 to talk.
 
-Talking: once on joining, a short hello, unasked. After that only when someone in the call speaks to her
+Talking: once on joining, a short hello, unasked; her first name, Милена, only when someone asks it. After that only when someone in the call speaks to her
 (the listener hears her addressed), no form is open on the site and the call has gone quiet; at most once
 every --banter-every seconds, a line in the manner of Электроник, as a schoolgirl. No
 line says anything about the game she could only know from the site. Only the host is
@@ -26,7 +26,8 @@ LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 15
 
 # Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
-SPOKEN_INTRO = "Привет, это Милена Сыроежкина."  # said once on joining, without being spoken to
+SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
+NAME_LINE = "Меня зовут Милена. Милена Сыроежкина."  # said when someone asks her name
 BANTER = [
     "Играю отдельной командой, в своей комнате, по приглашению Гриши. Ответы сдаю через сайт игры, как все. "
     "Вероятность того, что игра мне понравится, оцениваю как высокую.",
@@ -43,16 +44,17 @@ BANTER = [
 
 HEAR_PROMPT = """Это последняя минута звука Zoom-звонка русскоязычной интеллектуальной игры (квиз «Без дураков»).
 Ведущий показывает вопросы на сайте и иногда читает или поясняет их вслух; команды ждут, болтают или думают.
-В звонке есть участница Милена Сыроежкина («Милена», «Сыроежкина»), она играет одна.
+В звонке есть участница «Сыроежкина» (её зовут Милена), она играет одна.
 
 - host_said: что ведущий сказал такого, что важно для ответа на текущий вопрос: уточнение, поправка,
   условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Пустая строка, если ничего такого.
 - waiting: true, если сейчас никто не играет: ждут начала, перерыв, подсчёт очков, разговоры не о вопросе.
-- addressed: true, если кто-то обратился к Милене Сыроежкиной.
+- addressed: true, если кто-то обратился к Сыроежкиной.
+- asked_name: true, если её спросили, как её зовут (имя).
 - said_to_her: что ей сказали, по-русски, коротко; пустая строка, если не обращались.
 """
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
-                               "said_to_her": brain.STR})
+                               "said_to_her": brain.STR, "asked_name": {"type": "boolean"}})
 
 
 def wav(pcm, rate):
@@ -74,6 +76,7 @@ class Talk:
         self.heard = []  # what the host said lately that bears on the answers
         self.waiting = False
         self.cued = 0  # when someone last spoke to her; she speaks only after that
+        self.name_asked = 0  # when someone last asked her name
         self.spoken = 0  # when she last spoke
         self.lines = 0
         self.zoom_where = None
@@ -109,8 +112,10 @@ class Talk:
             if said and said not in self.heard:
                 self.heard = (self.heard + [said])[-8:]
                 self.game.dirty.set()
-            if got["addressed"]:
+            if got["addressed"] or got["asked_name"]:
                 self.cued = time.time()
+            if got["asked_name"]:
+                self.name_asked = time.time()
             if said or got["addressed"]:
                 self.game.record("heard", **got)
 
@@ -123,7 +128,7 @@ class Talk:
         if self.lines == 0:  # her hello on joining needs no cue
             return True
         return (self.cued > self.spoken and time.time() - self.cued < 120
-                and time.time() - self.spoken >= (0 if self.lines == 0 else self.banter_every))
+                and time.time() - self.spoken >= (0 if self.name_asked > self.spoken else self.banter_every))
 
     def speak(self, line):
         """Unmute, say the line into Zoom's microphone, mute again. 'muted' if Zoom keeps her muted."""
@@ -149,10 +154,12 @@ class Talk:
             time.sleep(3)
             if not self.may_talk():
                 continue
-            line = SPOKEN_INTRO if self.lines == 0 else BANTER[(self.lines - 1) % len(BANTER)]
+            naming = self.lines > 0 and self.name_asked > self.spoken
+            line = (SPOKEN_INTRO if self.lines == 0 else NAME_LINE if naming
+                    else BANTER[(self.lines - 1) % len(BANTER)])
             self.spoken = time.time()
             outcome = self.speak(line)
             self.game.record("speak", text=line, outcome=outcome)
-            if outcome == "spoke":
+            if outcome == "spoke" and not naming:
                 self.lines += 1  # a line she could not say is kept for the next chance
             self.spoken = time.time()

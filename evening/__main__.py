@@ -26,7 +26,7 @@ from . import brain
 from .site import Site
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPOKEN_NAME = "Милена Сыроежкина"  # Milena, after the voice she speaks with
+SPOKEN_NAME = "Сыроежкина"  # her first name, Милена (after her voice), only when someone asks
 # Сыроежкина: a schoolgirl take on Электроник. Calm, exact, polite, a little literal, and keen to become human.
 # This message goes privately to the host, who knows; the other teams learn she is an AI at the end.
 CHAT_INTRO = (
@@ -403,7 +403,7 @@ def main():
     p.add_argument("--passcode", default=None, help="default: ZOOM_PASSCODE from .env")
     p.add_argument("--test", action="store_true",
                    help="use the test meeting (ZOOM_TEST_HOST, ZOOM_TEST_MEETING, ZOOM_TEST_PASSCODE), never the game's")
-    p.add_argument("--name", default="Милена Сыроежкина", help="Zoom display name (default: %(default)s)")
+    p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")

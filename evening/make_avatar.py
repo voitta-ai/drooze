@@ -3,9 +3,10 @@
     .venv/bin/python -m evening.make_avatar portrait   # evening/avatar/portrait.png
     .venv/bin/python -m evening.make_avatar clip       # evening/avatar/clip.mp4, from the portrait
     .venv/bin/python -m evening.make_avatar loop       # evening/avatar/loop.mp4, played by OBS as the camera
+    .venv/bin/python -m evening.make_avatar talk       # evening/avatar/talk.mp4: the same, talking, shown while she speaks
     .venv/bin/python -m evening.make_avatar obs        # an OBS profile and scene collection "Syroezhkina" for it
 
-Needs OPENAI_API_KEY and OPENROUTER_API_KEY. Each step reuses what the previous one left, so a step can be redone alone.
+Needs OPENAI_API_KEY and OPENROUTER_API_KEY (or OPENROUTER_API_KEY_DEBEDB_GMAIL, used first). Each step reuses what the previous one left, so a step can be redone alone.
 """
 
 import base64
@@ -36,6 +37,13 @@ MOTION = (
     "move. No speech, no hand gestures, nothing else changes. The last frame matches the first."
 )
 
+TALKING = (
+    "She sits facing the camera like someone on a video call and talks calmly and politely to the people on the "
+    "call: her lips and jaw move naturally as in ordinary speech, she blinks now and then, her head moves only a "
+    "little, and her expression stays composed with the faintest smile. The camera does not move. No hand "
+    "gestures, nothing else changes. The last frame matches the first, with her mouth closed."
+)
+
 
 def key():
     k = os.environ.get("OPENAI_API_KEY")
@@ -58,14 +66,15 @@ def portrait():
     print(os.path.join(HERE, "portrait.png"))
 
 
-def clip():
-    """An 8-second idle clip through OpenRouter's video API, starting and ending on the portrait, so it loops."""
-    key = os.environ.get("OPENROUTER_API_KEY") or sys.exit("OPENROUTER_API_KEY is not set (source ~/.bash_profile)")
+def clip(motion=MOTION, name="clip.mp4"):
+    """An 8-second clip through OpenRouter's video API, starting and ending on the portrait, so it loops."""
+    key = (os.environ.get("OPENROUTER_API_KEY_DEBEDB_GMAIL") or os.environ.get("OPENROUTER_API_KEY")
+           or sys.exit("OPENROUTER_API_KEY is not set (source ~/.bash_profile)"))
     auth = {"Authorization": f"Bearer {key}"}
     with open(os.path.join(HERE, "portrait.png"), "rb") as f:
         frame = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(f.read()).decode()}}
     r = requests.post("https://openrouter.ai/api/v1/videos", headers=auth, timeout=120, json={
-        "model": os.environ.get("AVATAR_VIDEO_MODEL", "google/veo-3.1-fast"), "prompt": MOTION, "duration": 8,
+        "model": os.environ.get("AVATAR_VIDEO_MODEL", "google/veo-3.1-fast"), "prompt": motion, "duration": 8,
         "resolution": "720p", "aspect_ratio": "16:9", "generate_audio": False,
         "frame_images": [{**frame, "frame_type": "first_frame"}, {**frame, "frame_type": "last_frame"}]})
     if not r.ok:
@@ -81,16 +90,21 @@ def clip():
         sys.exit("video failed: " + json.dumps(status)[:800])
     r = requests.get(status["unsigned_urls"][0], headers=auth, timeout=300)
     r.raise_for_status()
-    with open(os.path.join(HERE, "clip.mp4"), "wb") as f:
+    with open(os.path.join(HERE, name), "wb") as f:
         f.write(r.content)
-    print(os.path.join(HERE, "clip.mp4"), status.get("usage") or "")
+    print(os.path.join(HERE, name), status.get("usage") or "")
 
 
-def loop():
+def loop(src="clip.mp4", out="loop.mp4"):
     """The clip starts and ends on the portrait, so it loops as it is: only the sound track is dropped."""
-    src, out = os.path.join(HERE, "clip.mp4"), os.path.join(HERE, "loop.mp4")
+    src, out = os.path.join(HERE, src), os.path.join(HERE, out)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-an", "-c:v", "copy", out], check=True)
     print(out)
+
+
+def talk():
+    clip(TALKING, "clip-talk.mp4")
+    loop("clip-talk.mp4", "talk.mp4")
 
 
 def obs():
@@ -121,4 +135,4 @@ def obs():
 
 if __name__ == "__main__":
     os.makedirs(HERE, exist_ok=True)
-    {"portrait": portrait, "clip": clip, "loop": loop, "obs": obs}[sys.argv[1]]()
+    {"portrait": portrait, "clip": clip, "loop": loop, "talk": talk, "obs": obs}[sys.argv[1]]()
