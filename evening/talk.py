@@ -5,9 +5,9 @@ Listening: while someone is talking, the last minute of the call is sent to the 
 a correction, a question read aloud) goes to the answering model next to the slides; being spoken to is her cue
 to talk.
 
-Talking: only when someone in the call speaks to her (the listener hears her addressed), no form is open
-on the site and the call has gone quiet; at most once every --banter-every seconds. The first thing she
-says is her introduction; after that, a line of banter in the manner of Электроник, as a schoolgirl. No
+Talking: once on joining, a short hello, unasked. After that only when someone in the call speaks to her
+(the listener hears her addressed), no form is open on the site and the call has gone quiet; at most once
+every --banter-every seconds, a line in the manner of Электроник, as a schoolgirl. No
 line says anything about the game she could only know from the site. Only the host is
 told she is an AI (privately, by chat); the other teams learn it at the end.
 """
@@ -26,11 +26,10 @@ LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 15
 
 # Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
-SPOKEN_INTRO = (
-    "Добрый вечер. Говорит Сыроежкина. Играю отдельной командой, в своей комнате, по приглашению Гриши. "
-    "Ответы сдаю через сайт игры, как все. Вероятность того, что игра мне понравится, оцениваю как высокую."
-)
+SPOKEN_INTRO = "Привет, это Милена Сыроежкина."  # said once on joining, without being spoken to
 BANTER = [
+    "Играю отдельной командой, в своей комнате, по приглашению Гриши. Ответы сдаю через сайт игры, как все. "
+    "Вероятность того, что игра мне понравится, оцениваю как высокую.",
     "Я учусь улыбаться. Сейчас я улыбаюсь. Это заметно?",
     "Сыроежкина на связи. Эмоции: спокойствие. Готовность: сто процентов.",
     "Мне нравится эта игра. Кажется, это первое, что я делаю не для других, а для себя.",
@@ -44,12 +43,12 @@ BANTER = [
 
 HEAR_PROMPT = """Это последняя минута звука Zoom-звонка русскоязычной интеллектуальной игры (квиз «Без дураков»).
 Ведущий показывает вопросы на сайте и иногда читает или поясняет их вслух; команды ждут, болтают или думают.
-В звонке есть участница «Сыроежкина», она играет одна.
+В звонке есть участница Милена Сыроежкина («Милена», «Сыроежкина»), она играет одна.
 
 - host_said: что ведущий сказал такого, что важно для ответа на текущий вопрос: уточнение, поправка,
   условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Пустая строка, если ничего такого.
 - waiting: true, если сейчас никто не играет: ждут начала, перерыв, подсчёт очков, разговоры не о вопросе.
-- addressed: true, если кто-то обратился к Сыроежкиной.
+- addressed: true, если кто-то обратился к Милене Сыроежкиной.
 - said_to_her: что ей сказали, по-русски, коротко; пустая строка, если не обращались.
 """
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
@@ -119,8 +118,11 @@ class Talk:
         game = self.game
         with game.lock:
             form_open = game.form is not None and not game.blocked
-        return (self.zoom_where == "main" and not form_open and self.cued > self.spoken
-                and time.time() - self.cued < 120 and self.ears.quiet(3)
+        if self.zoom_where != "main" or form_open or not self.ears.quiet(3):
+            return False
+        if self.lines == 0:  # her hello on joining needs no cue
+            return True
+        return (self.cued > self.spoken and time.time() - self.cued < 120
                 and time.time() - self.spoken >= (0 if self.lines == 0 else self.banter_every))
 
     def speak(self, line):
