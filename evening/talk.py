@@ -16,12 +16,15 @@ import base64
 import io
 import json
 import logging
+import os
 import time
 import urllib.request
 import wave
 
 from . import brain
 
+IDLE_SCENE = "Сыроежкина"  # OBS scenes: her idle loop, and the talking loop shown while she speaks
+TALK_SCENE = "Сыроежкина говорит"
 LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 15
 
@@ -55,6 +58,21 @@ HEAR_PROMPT = """Это последняя минута звука Zoom-звон
 """
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
                                "said_to_her": brain.STR, "asked_name": {"type": "boolean"}})
+
+
+def camera(scene):
+    """Show an OBS scene through OBS's WebSocket server; if it cannot be reached she stays on her idle loop."""
+    password = os.environ.get("OBS_WS_PASSWORD")
+    if not password:
+        return
+    try:
+        import obsws_python
+
+        client = obsws_python.ReqClient(host="127.0.0.1", port=4455, password=password, timeout=3)
+        client.set_current_program_scene(scene)
+        client.disconnect()
+    except Exception as e:
+        logging.warning("camera: %s", e)
 
 
 def wav(pcm, rate):
@@ -141,10 +159,12 @@ class Talk:
         if zoom.muted() is not False:  # the host muted her, or unmuting needs the host's permission: stay silent
             zoom.set_muted(True)
             return "muted"
+        camera(TALK_SCENE)
         try:
             done = subprocess.run(["say", "-v", voice.VOICE, "-a", zoom.MIC, line], timeout=120).returncode == 0
         except subprocess.TimeoutExpired:
             done = False
+        camera(IDLE_SCENE)
         time.sleep(0.4)
         zoom.set_muted(True)
         return "spoke" if done else "failed"

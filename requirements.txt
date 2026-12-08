@@ -4,3 +4,4 @@ pyobjc-framework-Cocoa
 python-dotenv
 python-socketio[client]
 requests
+obsws-python

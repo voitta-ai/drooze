@@ -4,7 +4,10 @@
     .venv/bin/python -m evening.make_avatar clip       # evening/avatar/clip.mp4, from the portrait
     .venv/bin/python -m evening.make_avatar loop       # evening/avatar/loop.mp4, played by OBS as the camera
     .venv/bin/python -m evening.make_avatar talk       # evening/avatar/talk.mp4: the same, talking, shown while she speaks
-    .venv/bin/python -m evening.make_avatar obs        # an OBS profile and scene collection "Syroezhkina" for it
+    .venv/bin/python -m evening.make_avatar obs        # OBS profile and scenes "Syroezhkina" for them, remote control on
+
+The obs step needs OBS closed (it rewrites OBS's settings on exit) and OBS_WS_PASSWORD in .env: it turns on
+OBS's WebSocket server with that password, so the agent can show the talking clip while she speaks.
 
 Needs OPENAI_API_KEY and OPENROUTER_API_KEY (or OPENROUTER_API_KEY_DEBEDB_GMAIL, used first). Each step reuses what the previous one left, so a step can be redone alone.
 """
@@ -115,21 +118,36 @@ def obs():
     with open(os.path.join(profile, "basic.ini"), "w") as f:
         f.write("[General]\nName=Syroezhkina\n\n[Video]\nBaseCX=1280\nBaseCY=720\nOutputCX=1280\nOutputCY=720\n"
                 "FPSType=1\nFPSInt=24\n")
-    scene = "Сыроежкина"
+    if subprocess.run(["pgrep", "-xq", "OBS"]).returncode == 0:
+        sys.exit("quit OBS first: it rewrites its settings when it exits")
+    password = os.environ.get("OBS_WS_PASSWORD") or sys.exit("OBS_WS_PASSWORD is not set in .env")
+    from evening.talk import IDLE_SCENE, TALK_SCENE
+
+    def media(name, path, restart):
+        return {"name": name, "id": "ffmpeg_source", "versioned_id": "ffmpeg_source", "enabled": True,
+                "settings": {"is_local_file": True, "local_file": path, "looping": True,
+                             "restart_on_activate": restart, "close_when_inactive": False}}
+
+    def scene(name, source):
+        return {"name": name, "id": "scene", "versioned_id": "scene", "enabled": True,
+                "settings": {"id_counter": 1, "items": [{"name": source, "id": 1, "visible": True, "pos": {"x": 0, "y": 0},
+                                                         "scale": {"x": 1, "y": 1}, "align": 5, "bounds_type": 0}]}}
+
     collection = {
-        "name": "Syroezhkina", "current_scene": scene, "current_program_scene": scene,
-        "scene_order": [{"name": scene}], "groups": [], "transitions": [],
-        "sources": [
-            {"name": "loop", "id": "ffmpeg_source", "versioned_id": "ffmpeg_source", "enabled": True,
-             "settings": {"is_local_file": True, "local_file": os.path.join(HERE, "loop.mp4"), "looping": True,
-                          "restart_on_activate": False, "close_when_inactive": False}},
-            {"name": scene, "id": "scene", "versioned_id": "scene", "enabled": True,
-             "settings": {"id_counter": 1, "items": [{"name": "loop", "id": 1, "visible": True, "pos": {"x": 0, "y": 0},
-                                                       "scale": {"x": 1, "y": 1}, "align": 5, "bounds_type": 0}]}},
-        ],
+        "name": "Syroezhkina", "current_scene": IDLE_SCENE, "current_program_scene": IDLE_SCENE,
+        "scene_order": [{"name": IDLE_SCENE}, {"name": TALK_SCENE}], "groups": [], "transitions": [],
+        "sources": [media("loop", os.path.join(HERE, "loop.mp4"), False),
+                    media("talk", os.path.join(HERE, "talk.mp4"), True),  # starts on the portrait each time she speaks
+                    scene(IDLE_SCENE, "loop"), scene(TALK_SCENE, "talk")],
     }
     with open(os.path.join(root, "scenes", "Syroezhkina.json"), "w") as f:
         json.dump(collection, f, ensure_ascii=False, indent=1)
+    ws = os.path.join(os.path.dirname(root), "plugin_config", "obs-websocket", "config.json")
+    os.makedirs(os.path.dirname(ws), exist_ok=True)
+    settings = json.load(open(ws)) if os.path.exists(ws) else {}
+    settings.update(server_enabled=True, auth_required=True, server_password=password, server_port=4455)
+    with open(ws, "w") as f:
+        json.dump(settings, f, indent=1)
     print("open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam")
 
 
