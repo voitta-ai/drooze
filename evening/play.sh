@@ -20,6 +20,13 @@ set -euo pipefail
 cd "$REPO"
 CAPTURE=~/g/git.debedb/operationbi/capture/capturectl
 
+# This Mac's Zoom is hers: whatever it holds (another meeting, a preview, a rejoin offer) is stopped first.
+if pgrep -xq zoom.us; then
+  echo "stopping Zoom so it holds only the meeting she opens"
+  pkill -x zoom.us || true
+  sleep 2
+fi
+
 if ! pgrep -xq OBS; then
   echo "starting OBS (her camera)"
   open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam

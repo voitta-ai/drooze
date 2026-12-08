@@ -419,12 +419,16 @@ def main():
     args = p.parse_args()
 
     load_dotenv(os.path.join(ROOT, ".env"))
-    args.passcode = args.passcode or os.environ.get("ZOOM_PASSCODE")
     if args.banter:
         args.listen = args.zoom = True
-    args.zoom_host = args.zoom_host or os.environ.get("ZOOM_HOST") or "zoom.us"
+    # A test never falls back to the game's meeting: its settings come only from the ZOOM_TEST_ names.
+    prefix = "ZOOM_TEST_" if args.test else "ZOOM_"
+    args.passcode = args.passcode or os.environ.get(prefix + "PASSCODE")
+    args.zoom_host = args.zoom_host or os.environ.get(prefix + "HOST") or "zoom.us"
     if args.zoom:
-        args.meeting = args.meeting or os.environ.get("ZOOM_MEETING")
+        args.meeting = args.meeting or os.environ.get(prefix + "MEETING")
+        if args.test and (not args.meeting or args.meeting == os.environ.get("ZOOM_MEETING")):
+            raise SystemExit("--test needs ZOOM_TEST_MEETING in .env, different from the game's ZOOM_MEETING")
     day = os.path.join(ROOT, "games", datetime.date.today().isoformat() + "-evening")
     os.makedirs(day, exist_ok=True)
     logging.basicConfig(format="%(asctime)s %(message)s", level=logging.INFO,
