@@ -38,6 +38,8 @@ EXCHANGE_BETS = [100, 300, 500, 700, 1000]
 TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
               "sprint_final_tab", "sprint_mini_tab"}
 KEEP_SLIDES = 15  # the most slides the model is shown at once
+SAVES_PER_FORM = 8  # a form re-saved more often than this is left as it is
+SAVES_PER_MINUTE = 12  # across all forms
 
 
 class Game:
@@ -53,6 +55,9 @@ class Game:
         self.blocked = False
         self.saved = {}  # form key -> the value last saved for it
         self.login_tried = None
+        self.submit = True  # EZ_SUBMIT=off in .env stops every save at once, without stopping the agent
+        self.saves = {}  # form key -> how many times it was saved
+        self.save_times = []
         self.talk = None  # ears and voice in the call, with --listen
         self.revealed = set()  # riddles of Разоблачение already answered
 
@@ -132,6 +137,10 @@ class Game:
         env = os.path.join(ROOT, ".env")
         while True:
             load_dotenv(env, override=True)
+            submit = (os.environ.get("EZ_SUBMIT") or "on").strip().lower() not in ("off", "0", "no", "false")
+            if submit != self.submit:
+                self.submit = submit
+                self.record("submit", on=submit)
             creds = (os.environ.get("EZ_USER") or "", os.environ.get("EZ_PASSWORD") or "")
             if all(creds) and not self.site.team_id and creds != self.login_tried:
                 self.login_tried = creds  # a refused login is tried again only once the values change
@@ -270,8 +279,17 @@ class Game:
         value = {k: v for k, v in body.items() if k not in ("name", "module", "round")}
         if self.saved.get(form["key"]) == value:
             return
-        if self.args.observe or not self.site.team_id:
+        if self.args.observe or not self.site.team_id or not self.submit:
             return self.record("would_save", form=form["key"], body=body)
+        problem = self.out_of_rules(body)
+        if problem:
+            return self.record("refused", form=form["key"], body=body, why=problem)
+        now = time.time()
+        self.save_times = [t for t in self.save_times if now - t < 60]
+        if self.saves.get(form["key"], 0) >= SAVES_PER_FORM or len(self.save_times) >= SAVES_PER_MINUTE:
+            return self.record("refused", form=form["key"], body=body, why="too many saves")
+        self.saves[form["key"]] = self.saves.get(form["key"], 0) + 1
+        self.save_times.append(now)
         with self.lock:
             if self.blocked or not self.form or self.form["key"] != form["key"]:
                 return self.record("too_late", form=form["key"], body=body)
@@ -286,6 +304,32 @@ class Game:
             held = self.site.read({k: v for k, v in body.items() if k in ("name", "module", "round", "value", "reveal_id", "bet")})
         self.record("commit", form=form["key"], body=body, reply=reply, held=held)
         return True
+
+    def out_of_rules(self, body):
+        """Why this save breaks the game's rules or the agent's limits; None if it is fine."""
+        name, value = body["name"], body.get("value")
+        if name == "wager":
+            module = body.get("module")
+            if module == "pref" and value not in (4, 5, 6, 7):
+                return "Преферанс order must be 4 to 7"
+            if module == "auction" and not (isinstance(value, int) and 100 <= value <= self.args.auction_cap and value % 100 == 0):
+                return f"Аукцион bid must be a multiple of 100 from 100 to {self.args.auction_cap}"
+            if module == "moment" and not (isinstance(value, int) and value >= 0):
+                return "Момент истины stake must be a whole number, not negative"
+            if module not in ("pref", "auction", "moment"):
+                return f"no wager of kind {module!r} is placed"
+        if name == "entry":
+            if body.get("module") == "exchange" and body.get("bet") not in EXCHANGE_BETS:
+                return "Биржа bet must be one of " + ", ".join(map(str, EXCHANGE_BETS))
+            if not isinstance(value, str) or not 0 < len(value) <= 200:
+                return "an answer is 1 to 200 characters"
+        if name in ("choice1", "choice2"):
+            letters = "ABCD" if name == "choice1" else "TF"
+            if len(value) != 10 or any(value[i] not in letters or value[i + 1] not in "01" for i in range(0, 10, 2)):
+                return "Выбор is five answers, each a letter and a 0/1 double flag"
+        if name == "pair_set" and not 0 < len(body.get("pairs_text", "")) <= 30:
+            return "pairs are one letter per row"
+        return None
 
     # -- Zoom --------------------------------------------------------------------------------------
 
@@ -348,6 +392,7 @@ def main():
     p.add_argument("--double-at", type=int, default=90, help="Выбор: double a question at this confidence (default: %(default)s)")
     p.add_argument("--pref-order", type=int, default=4, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
     p.add_argument("--auction-bid", type=int, default=100, help="Аукцион: bid per theme (default: %(default)s)")
+    p.add_argument("--auction-cap", type=int, default=500, help="Аукцион: the largest bid ever sent (default: %(default)s)")
     p.add_argument("--reveal-at", type=int, default=80, help="Разоблачение: answer before the last clue at this confidence (default: %(default)s)")
     p.add_argument("--stake-from", type=int, default=60,
                    help="Момент истины: stake above the minimum only from this confidence, at most half the range (default: %(default)s)")

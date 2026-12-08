@@ -79,6 +79,11 @@ once per riddle, and wagers once. Пары reads both lists from the site (so it
 letter per row with every letter used; Биржа bets bigger the surer the answer, from the bets the round has
 not used yet.
 
+The host asked that the agent not break the site or interfere with the game, so: it sends only login and
+its own team's forms, checks every save against the round's rules (Аукцион bids at most `--auction-cap`,
+500), saves at most 8 times a form and 12 a minute, and stops saving within seconds when `.env` says
+`EZ_SUBMIT=off`.
+
 The team login is `EZ_USER` / `EZ_PASSWORD` in `.env`, read again every few seconds: add them when the
 host hands them out. Until then, and always with `--observe`, answers are only logged. `--zoom` joins
 `ZOOM_MEETING` from `.env`, stays muted and accepts breakout rooms. Wager policy flags: `--double-at`,

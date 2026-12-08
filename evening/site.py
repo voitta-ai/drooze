@@ -90,8 +90,16 @@ class Site:
 
     # -- the team ----------------------------------------------------------------------------------
 
+    # The only requests the agent may send to /answer: login, and the team's own answer forms. Nothing else
+    # the site accepts there (password changes, anything an organizer's screen sends) can leave this process.
+    ALLOWED = {"login", "entry", "choice1", "choice2", "wager", "auction", "pair_set"}
+
     def post(self, body):
         """POST /answer; the reply is a list whose first item is #SUCCESS# or #ERROR#."""
+        if body.get("name") not in self.ALLOWED:
+            raise PermissionError(f"refused: /answer request {body.get('name')!r} is not one of the team's forms")
+        if body.get("name") != "login" and (not self.team_id or body.get("team_id") != self.team_id):
+            raise PermissionError("refused: a form may only be sent for this team, once logged in")
         r = self.http.post(self.base + "/answer", json=body, timeout=15)
         r.raise_for_status()
         reply = r.json()

@@ -92,6 +92,15 @@ converse: she speaks only the fixed introduction and banter lines in `evening/ta
 
 ## Guardrails
 
+- The host's concern (Michael, 2026-12-08): the agent must not break the site or interfere with the game,
+  e.g. through Аукцион bids. Enforced in code, not only here:
+  - `Site.post` sends only login and the team's own forms (`entry`, `choice1/2`, `wager`, `auction`,
+    `pair_set`) and only with the team_id the login returned; anything else raises before it is sent.
+  - `Game.out_of_rules` checks every save: Преферанс order 4-7, Аукцион bid a multiple of 100 from 100 to
+    `--auction-cap` (500), Момент stake not negative, Биржа bet one of 100/300/500/700/1000, Выбор five
+    letter+flag pairs, an answer 1-200 characters.
+  - At most 8 saves per form and 12 a minute; only to the form the server says is open and not blocked.
+  - Kill switch: `EZ_SUBMIT=off` in `.env` stops every save within seconds; the agent keeps logging.
 - Only slides the server pushed are loaded; only the agent's own team_id is sent; no `/admin`, `/table`
   writes, site chat or login guesses.
 - Nothing is saved without a login, or with `--observe`.
@@ -114,6 +123,12 @@ Answers: waterfall claude (Opus via `claude -p`, subscription) -> openrouter (Op
 -> gemini (`GEMINI_API_KEY` is out of prepaid credit; the rung uses `GEMINI_API_KEY_VOITTA`). All three
 working rungs read an image slide correctly (4 s, 3 s, 13 s). Listening: OpenRouter `LISTEN_MODEL`; about
 $12.9 of OpenRouter credit was left on 2026-12-08.
+
+## After the game
+
+- Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
+  into this repo, so drooze and evening need nothing outside it.
+- Open the PR from the `evening` branch.
 
 ## State before the game
 
