@@ -1,0 +1,124 @@
+"""Make Сыроежкина's camera picture: a portrait (OpenAI images), an idle clip from it (Veo through OpenRouter), and a loop.
+
+    .venv/bin/python -m evening.make_avatar portrait   # evening/avatar/portrait.png
+    .venv/bin/python -m evening.make_avatar clip       # evening/avatar/clip.mp4, from the portrait
+    .venv/bin/python -m evening.make_avatar loop       # evening/avatar/loop.mp4, played by OBS as the camera
+    .venv/bin/python -m evening.make_avatar obs        # an OBS profile and scene collection "Syroezhkina" for it
+
+Needs OPENAI_API_KEY and OPENROUTER_API_KEY. Each step reuses what the previous one left, so a step can be redone alone.
+"""
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import time
+
+import requests
+
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatar")
+API = "https://api.openai.com/v1"
+SIZE = (1280, 720)
+
+PORTRAIT = (
+    "Webcam-style head-and-shoulders portrait, 16:9, of a 13-year-old Soviet schoolgirl in 1980, in the look of a "
+    "warm stylized 3D animated film (not photographic). Brown school dress with a black apron and a red pioneer "
+    "scarf, neat dark-blond bob with straight bangs, large attentive eyes, a calm, composed, very precise "
+    "expression with the faintest polite smile, like a top pupil who already knows the answer. She sits upright "
+    "facing the camera, centered, eyes to the lens. Behind her, softly out of focus: a green classroom chalkboard "
+    "with neat formulas, a globe on a shelf. Soft even daylight, gentle film grain, muted 1980s colors. "
+    "No text, no logos."
+)
+MOTION = (
+    "She sits still facing the camera like someone on a video call, waiting calmly: she blinks naturally twice, "
+    "breathes softly, tilts her head very slightly and back, and gives one small polite smile. The camera does not "
+    "move. No speech, no hand gestures, nothing else changes. The last frame matches the first."
+)
+
+
+def key():
+    k = os.environ.get("OPENAI_API_KEY")
+    if not k:
+        sys.exit("OPENAI_API_KEY is not set (source ~/.bash_profile)")
+    return {"Authorization": f"Bearer {k}"}
+
+
+def portrait():
+    r = requests.post(f"{API}/images/generations", headers=key(), timeout=300, json={
+        "model": os.environ.get("AVATAR_IMAGE_MODEL", "gpt-image-2"), "prompt": PORTRAIT, "size": "1536x1024", "n": 1})
+    if not r.ok:
+        sys.exit(f"images: HTTP {r.status_code}: {r.text[:500]}")
+    raw = os.path.join(HERE, "portrait-1536.png")
+    with open(raw, "wb") as f:
+        f.write(base64.b64decode(r.json()["data"][0]["b64_json"]))
+    # Sora wants the reference picture at the clip's size exactly
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-vf",
+                    f"scale={SIZE[0]}:-2,crop={SIZE[0]}:{SIZE[1]}", os.path.join(HERE, "portrait.png")], check=True)
+    print(os.path.join(HERE, "portrait.png"))
+
+
+def clip():
+    """An 8-second idle clip through OpenRouter's video API, starting and ending on the portrait, so it loops."""
+    key = os.environ.get("OPENROUTER_API_KEY") or sys.exit("OPENROUTER_API_KEY is not set (source ~/.bash_profile)")
+    auth = {"Authorization": f"Bearer {key}"}
+    with open(os.path.join(HERE, "portrait.png"), "rb") as f:
+        frame = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(f.read()).decode()}}
+    r = requests.post("https://openrouter.ai/api/v1/videos", headers=auth, timeout=120, json={
+        "model": os.environ.get("AVATAR_VIDEO_MODEL", "google/veo-3.1-fast"), "prompt": MOTION, "duration": 8,
+        "resolution": "720p", "aspect_ratio": "16:9", "generate_audio": False,
+        "frame_images": [{**frame, "frame_type": "first_frame"}, {**frame, "frame_type": "last_frame"}]})
+    if not r.ok:
+        sys.exit(f"videos: HTTP {r.status_code}: {r.text[:500]}")
+    job = r.json()
+    print("video job", job.get("id"))
+    status = job
+    while status.get("status") not in ("completed", "failed", "cancelled", "expired"):
+        time.sleep(15)
+        status = requests.get(job["polling_url"], headers=auth, timeout=60).json()
+        print(status.get("status"))
+    if status.get("status") != "completed":
+        sys.exit("video failed: " + json.dumps(status)[:800])
+    r = requests.get(status["unsigned_urls"][0], headers=auth, timeout=300)
+    r.raise_for_status()
+    with open(os.path.join(HERE, "clip.mp4"), "wb") as f:
+        f.write(r.content)
+    print(os.path.join(HERE, "clip.mp4"), status.get("usage") or "")
+
+
+def loop():
+    """The clip starts and ends on the portrait, so it loops as it is: only the sound track is dropped."""
+    src, out = os.path.join(HERE, "clip.mp4"), os.path.join(HERE, "loop.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-an", "-c:v", "copy", out], check=True)
+    print(out)
+
+
+def obs():
+    """Add an OBS profile and scene collection, both "Syroezhkina", that play the loop at 1280x720; others are left alone."""
+    root = os.path.expanduser("~/Library/Application Support/obs-studio/basic")
+    profile = os.path.join(root, "profiles", "Syroezhkina")
+    os.makedirs(profile, exist_ok=True)
+    with open(os.path.join(profile, "basic.ini"), "w") as f:
+        f.write("[General]\nName=Syroezhkina\n\n[Video]\nBaseCX=1280\nBaseCY=720\nOutputCX=1280\nOutputCY=720\n"
+                "FPSType=1\nFPSInt=24\n")
+    scene = "Сыроежкина"
+    collection = {
+        "name": "Syroezhkina", "current_scene": scene, "current_program_scene": scene,
+        "scene_order": [{"name": scene}], "groups": [], "transitions": [],
+        "sources": [
+            {"name": "loop", "id": "ffmpeg_source", "versioned_id": "ffmpeg_source", "enabled": True,
+             "settings": {"is_local_file": True, "local_file": os.path.join(HERE, "loop.mp4"), "looping": True,
+                          "restart_on_activate": False, "close_when_inactive": False}},
+            {"name": scene, "id": "scene", "versioned_id": "scene", "enabled": True,
+             "settings": {"id_counter": 1, "items": [{"name": "loop", "id": 1, "visible": True, "pos": {"x": 0, "y": 0},
+                                                       "scale": {"x": 1, "y": 1}, "align": 5, "bounds_type": 0}]}},
+        ],
+    }
+    with open(os.path.join(root, "scenes", "Syroezhkina.json"), "w") as f:
+        json.dump(collection, f, ensure_ascii=False, indent=1)
+    print("open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam")
+
+
+if __name__ == "__main__":
+    os.makedirs(HERE, exist_ok=True)
+    {"portrait": portrait, "clip": clip, "loop": loop, "obs": obs}[sys.argv[1]]()

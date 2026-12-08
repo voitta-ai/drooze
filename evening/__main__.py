@@ -307,6 +307,11 @@ class Game:
         if args.banter and not zoom.set_audio_devices():  # her speech is played into the microphone Zoom listens to
             self.record("audio_devices_not_set")
         zoom.set_muted(True)
+        if args.camera:  # her looping portrait from OBS Virtual Camera, which Zoom must have as its camera
+            from drooze import ax
+
+            started = [ax.press(b) for b in ax.find(zoom.pid(), "Start video", role="AXButton")[:1]]
+            self.record("camera", started=bool(started))
         introduced, where = not args.chat_intro, None
         while True:
             time.sleep(2)
@@ -334,6 +339,8 @@ def main():
     p.add_argument("--passcode", default=None, help="default: ZOOM_PASSCODE from .env")
     p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
+    p.add_argument("--camera", action="store_true",
+                   help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
     p.add_argument("--listen", action="store_true", help="hear the call (operationbi's capture service) for what the host says aloud")
     p.add_argument("--banter", action="store_true", help="speak the introduction and banter while people wait (implies --listen and --zoom)")
     p.add_argument("--banter-every", type=int, default=300, help="seconds between banter lines at least (default: %(default)s)")
