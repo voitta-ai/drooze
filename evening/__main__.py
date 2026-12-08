@@ -1,0 +1,328 @@
+"""Др. Уз at «Вечерний Зум»: plays an Аскеров-style game (Выбор, Преферанс, Аукцион, Разоблачение, Момент истины)
+as its own team through the game site evening-zoom.club, and optionally sits in the Zoom call.
+
+The site pushes every team the slide on show, the answer form that is open, the timer and the block
+that closes the form. The agent reads each slide the server pushes, fills in the open form with the
+answering model, and saves it, again whenever a new slide changes its answer, until the form closes.
+
+The team's login comes from EZ_USER and EZ_PASSWORD in .env, which is read again every few seconds, so
+they can be added once the host hands them out. Until then, and always with --observe, nothing is saved:
+the answers are only logged.
+"""
+
+import argparse
+import datetime
+import json
+import logging
+import math
+import os
+import threading
+import time
+
+from dotenv import load_dotenv
+
+from . import brain
+from .site import Site
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SPOKEN_NAME = "Доктор Уз"
+CHAT_INTRO = (
+    f"Добрый вечер! Я {SPOKEN_NAME}, ИИ-агент, не человек, по приглашению Гриши играю отдельной командой "
+    "в своей комнате. Ответы сдаю через сайт игры, как все команды. Чат я не читаю: если что-то нужно, "
+    "скажите, пожалуйста, Грише."
+)
+TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "genium", "genium_tab", "sprint", "sprint_tab",
+              "sprint_final_tab", "sprint_mini_tab"}
+KEEP_SLIDES = 15  # the most slides the model is shown at once
+
+
+class Game:
+    def __init__(self, args, day):
+        self.args, self.day = args, day
+        self.model = brain.llm("ANSWER")
+        self.site = Site(self.on_event)
+        self.lock = threading.Lock()
+        self.dirty = threading.Event()
+        self.slides = []  # (sequence, slide) shown since the last form closed
+        self.seq = 0
+        self.form = None  # the open form: name, round, entry, key
+        self.blocked = False
+        self.saved = {}  # form key -> the value last saved for it
+        self.login_tried = None
+        self.revealed = set()  # riddles of Разоблачение already answered
+
+    def record(self, event, **fields):
+        line = {"at": datetime.datetime.now().isoformat(timespec="seconds"), "event": event, **fields}
+        logging.info("%s %s", event, json.dumps(fields, ensure_ascii=False)[:600])
+        with open(os.path.join(self.day, "events.jsonl"), "a") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+    # -- what the site pushes ----------------------------------------------------------------------
+
+    def on_event(self, msg):
+        kind = msg.get("type")
+        if kind == "page":
+            name = msg.get("name")
+            if name == "single":
+                pages = [(msg.get("id"), msg.get("page_key"))]
+            elif name == "multi":
+                pages = [(msg.get(f"id{i}"), msg.get(f"key{i}")) for i in range(1, 7) if msg.get(f"id{i}")]
+            else:
+                self.record("page", name=name, page=msg.get("page"))
+                return
+            with self.lock:
+                self.seq += 1
+                seq = self.seq
+            for page, key in pages:
+                threading.Thread(target=self.load_slide, args=(seq, page, key), daemon=True).start()
+        elif kind == "answer":
+            name = msg.get("name")
+            with self.lock:
+                if not name or name == "none" or msg.get("reset"):
+                    self.form = None
+                else:
+                    key = f"{name}:{msg.get('entry', '')}:{msg.get('round', '')}"
+                    if not self.form or self.form["key"] != key:
+                        self.form = {"name": name, "round": msg.get("round"), "entry": msg.get("entry") or "", "key": key}
+                    else:
+                        return
+            self.record("form", **(self.form or {"name": None}))
+            self.dirty.set()
+        elif kind == "block":
+            with self.lock:
+                was, self.blocked = self.blocked, bool(msg.get("block"))
+                if self.blocked and not was:
+                    self.slides = []  # what is shown after a form closes belongs to the next one
+            self.record("block", block=self.blocked)
+            if not self.blocked:
+                self.dirty.set()
+        elif kind in ("timer", "answer_revealed", "start_game"):
+            self.record(kind, **{k: v for k, v in msg.items() if k != "type"})
+
+    def load_slide(self, seq, page, key):
+        try:
+            slide = self.site.slide(page, key)
+        except Exception as e:
+            self.record("slide_failed", page=page, key=key, error=str(e))
+            return
+        image_file = None
+        if slide["image"]:
+            image_file = os.path.join(self.day, "slides", f"{page}-{key or 'x'}".replace("/", "_") + ".img")
+            os.makedirs(os.path.dirname(image_file), exist_ok=True)
+            with open(image_file, "wb") as f:
+                f.write(slide["image"][1])
+        self.record("slide", page=page, key=key, title=slide["title"], top_title=slide["top_title"],
+                    text=slide["text"], image=image_file)
+        if (key or "").endswith("_answer"):
+            return  # the announced answer: logged for scoring, never shown to the model as a question
+        with self.lock:
+            self.slides.append((seq, slide))
+            self.slides.sort(key=lambda s: s[0])
+            del self.slides[:-KEEP_SLIDES]
+        self.dirty.set()
+
+    # -- the team's login --------------------------------------------------------------------------
+
+    def watch_login(self):
+        env = os.path.join(ROOT, ".env")
+        while True:
+            load_dotenv(env, override=True)
+            creds = (os.environ.get("EZ_USER") or "", os.environ.get("EZ_PASSWORD") or "")
+            if all(creds) and not self.site.team_id and creds != self.login_tried:
+                self.login_tried = creds  # a refused login is tried again only once the values change
+                try:
+                    error = self.site.login(*creds)
+                except Exception as e:
+                    error = str(e)
+                self.record("login", team=self.site.team_name, team_id=self.site.team_id, error=error)
+                if not error:
+                    self.dirty.set()
+            time.sleep(5)
+
+    # -- filling in forms --------------------------------------------------------------------------
+
+    def work(self):
+        while True:
+            self.dirty.wait()
+            self.dirty.clear()
+            with self.lock:
+                form, blocked, slides = self.form, self.blocked, [s for _, s in self.slides]
+            if not form or blocked:
+                continue
+            try:
+                self.fill(form, slides)
+            except Exception as e:
+                self.record("fill_failed", form=form["key"], error=str(e))
+
+    def fill(self, form, slides):
+        name, entry = form["name"], form["entry"]
+        rnd = int(form["round"]) if str(form["round"]).lstrip("-").isdigit() else 0
+        if name == "wager":
+            return self.wager(form, entry, rnd, slides)
+        if name in ("choice1", "choice2"):
+            got = brain.fill(self.model, brain.RULES[name], name, slides)
+            value = "".join(i["answer"] + ("1" if i["confidence"] >= self.args.double_at else "0") for i in got["items"])
+            self.record("answer", form=form["key"], value=value, items=got["items"], reason=got["reason"])
+            return self.save(form, {"name": name, "module": name, "round": 0, "value": value})
+        if name == "auction":
+            got = brain.fill(self.model, brain.RULES["auction"], "auction", slides)
+            values = [i["answer"].strip() for i in got["items"]]
+            self.record("answer", form=form["key"], items=got["items"], reason=got["reason"])
+            if not any(values):
+                return
+            body = {"name": "auction", "module": "auction", "round": rnd}
+            body.update({f"val{n}": v for n, v in enumerate(values, 1)})
+            return self.save(form, body)
+        if name in TEXT_FORMS:
+            module = "genium" if name.startswith("genium") else "sprint" if name.startswith("sprint") else name
+            need = "open"
+            rules = brain.RULES.get(module, brain.RULES["pref"])
+            if name == "numbers":
+                need = "number"
+            elif name == "moment":
+                need = {"L": "letter", "T": "true_false"}.get(entry, "open")
+                rules += {"letter": " Ответ — выбор из вариантов A–D.", "true_false": " Ответ — правда или неправда."}.get(need, " Ответ открытый.")
+            reveal_id = int(entry) if name == "reveal" and str(entry).isdigit() else 0
+            if name == "reveal" and rnd in self.revealed:
+                return  # one attempt per riddle: never saved again
+            got = brain.fill(self.model, rules, need, slides)
+            answer = got["answer"].strip()
+            self.record("answer", form=form["key"], **got)
+            if not answer:
+                return
+            if name == "reveal" and not self.reveal_now(reveal_id, got["confidence"]):
+                return self.record("reveal_wait", form=form["key"], clue=reveal_id, confidence=got["confidence"])
+            if self.save(form, {"name": "entry", "module": module, "round": rnd, "value": answer,
+                                "reveal_id": reveal_id, "bet": None}) and name == "reveal":
+                self.revealed.add(rnd)
+            return
+        self.record("form_unsupported", form=form["key"])
+
+    def reveal_now(self, clue, confidence):
+        """Answer a riddle at this clue if sure enough, or at the last clue if the bet is worth more than nothing."""
+        plus = [int(x) for x in self.site.config.get("calc.REVEAL_PLUS", "1000,700,300,200,100").split(",")]
+        minus = [int(x) for x in self.site.config.get("calc.REVEAL_MINUS", "-500,-400,-300,-200,-100").split(",")]
+        if not 1 <= clue <= len(plus):
+            return False
+        p = confidence / 100
+        worth = p * plus[clue - 1] + (1 - p) * minus[clue - 1]
+        return worth > 0 and (confidence >= self.args.reveal_at or clue == len(plus))
+
+    def wager(self, form, entry, rnd, slides):
+        if form["key"] in self.saved:
+            return  # a wager is placed once
+        value2 = value3 = 0
+        if entry == "pref":
+            value = self.args.pref_order
+        elif entry == "auction":
+            value = self.args.auction_bid
+        elif entry == "moment":
+            held = self.site.read({"name": "wager", "module": "moment", "round": rnd, "value": 0}) if self.site.team_id else []
+            num = lambda i: int(held[i] or 0) if len(held) > i and str(held[i] or 0).lstrip("-").isdigit() else 0
+            if self.site.config.get("config.SPLIT_MOMENT") == "YES":  # one stake per question, between a minimum and a maximum
+                low, high = num(2), num(3)
+                got = brain.fill(self.model, brain.RULES["moment"], "stake", slides)
+                share = min(0.5, max(0.0, (got["confidence"] - self.args.stake_from) / 80))
+                value = low + math.floor((high - low) * share / 100) * 100
+                self.record("stake", form=form["key"], low=low, high=high, **got, value=value)
+            else:  # all three stakes at once, which must add up to the team's points: spread evenly
+                total = num(4)
+                value2 = value3 = total // 3
+                value = total - 2 * value2
+                self.record("stake", form=form["key"], total=total, value=[value, value2, value3])
+        else:
+            return self.record("form_unsupported", form=form["key"])
+        self.save(form, {"name": "wager", "module": entry, "round": rnd, "value": value, "value2": value2, "value3": value3})
+
+    def save(self, form, body):
+        value = {k: v for k, v in body.items() if k not in ("name", "module", "round")}
+        if self.saved.get(form["key"]) == value:
+            return
+        if self.args.observe or not self.site.team_id:
+            return self.record("would_save", form=form["key"], body=body)
+        with self.lock:
+            if self.blocked or not self.form or self.form["key"] != form["key"]:
+                return self.record("too_late", form=form["key"], body=body)
+        reply = self.site.save(body)
+        if reply[0] != "#SUCCESS#":
+            return self.record("commit_failed", form=form["key"], body=body, reply=reply)
+        self.saved[form["key"]] = value
+        held = self.site.read({k: v for k, v in body.items() if k in ("name", "module", "round", "value", "reveal_id", "bet")})
+        self.record("commit", form=form["key"], body=body, reply=reply, held=held)
+        return True
+
+    # -- Zoom --------------------------------------------------------------------------------------
+
+    def zoom(self):
+        from drooze import zoom  # the Zoom client is driven only when asked: it needs Accessibility access
+
+        args = self.args
+        if args.meeting:
+            zoom.join(args.zoom_host, args.meeting, args.name, args.passcode)
+        waited = time.time()
+        while zoom.state() not in ("main", "room"):
+            if time.time() - waited > 1800:
+                return self.record("zoom_not_admitted")
+            time.sleep(2)
+            zoom.pass_preview()
+            zoom.accept_prompts()
+        self.record("zoom_joined", name=args.name)
+        time.sleep(3)
+        zoom.set_muted(True)
+        introduced, where = not args.chat_intro, None
+        while True:
+            time.sleep(2)
+            try:
+                zoom.accept_prompts()
+                now = zoom.state()
+                if now != where:
+                    self.record("zoom", was=where, now=now)
+                    where = now
+                if not introduced and now == "main":  # the host is not reachable from a breakout room
+                    introduced = True
+                    self.record("chat_intro", sent=zoom.chat(CHAT_INTRO))
+            except Exception as e:  # the client redraws its windows under us
+                logging.warning("zoom: %s", e)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--observe", action="store_true", help="never save anything to the site; only log answers")
+    p.add_argument("--zoom", action="store_true", help="drive the Zoom client: accept breakout rooms, stay muted")
+    p.add_argument("--zoom-host", help="host of the meeting link, such as us02web.zoom.us; default: ZOOM_HOST from .env")
+    p.add_argument("--meeting", help="meeting ID to join (implies --zoom); default: ZOOM_MEETING from .env when --zoom is given")
+    p.add_argument("--passcode", default=None, help="default: ZOOM_PASSCODE from .env")
+    p.add_argument("--name", default="Др. Уз", help="Zoom display name (default: %(default)s)")
+    p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
+    p.add_argument("--double-at", type=int, default=90, help="Выбор: double a question at this confidence (default: %(default)s)")
+    p.add_argument("--pref-order", type=int, default=4, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
+    p.add_argument("--auction-bid", type=int, default=100, help="Аукцион: bid per theme (default: %(default)s)")
+    p.add_argument("--reveal-at", type=int, default=80, help="Разоблачение: answer before the last clue at this confidence (default: %(default)s)")
+    p.add_argument("--stake-from", type=int, default=60,
+                   help="Момент истины: stake above the minimum only from this confidence, at most half the range (default: %(default)s)")
+    args = p.parse_args()
+
+    load_dotenv(os.path.join(ROOT, ".env"))
+    args.passcode = args.passcode or os.environ.get("ZOOM_PASSCODE")
+    args.zoom_host = args.zoom_host or os.environ.get("ZOOM_HOST") or "zoom.us"
+    if args.zoom:
+        args.meeting = args.meeting or os.environ.get("ZOOM_MEETING")
+    day = os.path.join(ROOT, "games", datetime.date.today().isoformat() + "-evening")
+    os.makedirs(day, exist_ok=True)
+    logging.basicConfig(format="%(asctime)s %(message)s", level=logging.INFO,
+                        handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(day, "evening.log"))])
+    game = Game(args, day)
+    if args.zoom or args.meeting:
+        threading.Thread(target=game.zoom, daemon=True).start()
+    threading.Thread(target=game.watch_login, daemon=True).start()
+    threading.Thread(target=game.work, daemon=True).start()
+    game.site.connect()
+    game.record("started", observe=args.observe, config={k: v for k, v in game.site.config.items() if k.startswith(("config.TYPE", "calc.", "GAME"))})
+    game.site.sio.wait()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

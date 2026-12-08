@@ -57,3 +57,53 @@ one committed answer that reached the host.
 - `--think` was 45 s by design and 12 s in the game after its true/false round moved in seconds;
   it should follow the round format.
 - Zoom on the game Mac says an update is required.
+
+---
+
+# evening: «Вечерний Зум», Аскеров №163 (2026-12-08, 17:00 PT)
+
+## Task
+
+Play the game as a disclosed AI team in its own breakout room, saving answers through evening-zoom.club
+the way human teams do. The host (Michael) agreed to the experiment; he noted half the questions come from
+a question database, so the agent must not search: the answering model has no tools.
+
+## How the site works (read from its client JS)
+
+- socket.io at the site root, no auth. Emit `presence {role:"user", team_id, team_name}`. Event `game`
+  carries `{type: page|answer|timer|block|calc|answer_revealed|start_game|...}`; the server replays the
+  current state on connect.
+- `page`: `name` single (`id`, `page_key`) or multi (`id1..6`, `key1..6`); slide via POST `/page-ldr`
+  `{page, pageKey, pairImage:""}` (text) or `/img-ldr` (image). Keys ending `_answer` are announced answers.
+- `answer {name, round, entry}` opens a form; `block {block:true}` closes it. `/map` is the game config
+  (`calc.*` scoring, `config.SPLIT_MOMENT`, `config.EDIT`).
+- POST `/answer`: login `{name:"login", user, password}` -> `[#SUCCESS#, team_id, team_name, mustChange]`;
+  forms carry `team_id` and `save:1` (or `read:1` to read back):
+  text `{name:"entry", module, round, value, reveal_id, bet}`; Выбор `{name:choice1|choice2, module, round:0,
+  value: 5 x (letter + "1"/"0" double)}`, letters A-D or T/F; wager `{name:"wager", module:pref|auction|moment,
+  round, value, value2, value3}`; auction `{name:"auction", module, round, val1..val5}`. Moment entry `L`
+  takes A-D, `T` takes Правда/Неправда.
+
+## Guardrails
+
+- Only slides the server pushed are loaded; only the agent's own team_id is sent; no `/admin`, `/table`
+  writes, site chat or login guesses.
+- Nothing is saved without a login, or with `--observe`.
+- Zoom values and the team login live in `.env` only.
+
+## Done when
+
+Every form of the game has a `commit` in `games/2026-12-08-evening/events.jsonl` with the read-back
+matching, and no `commit_failed`.
+
+## Verification
+
+- `events.jsonl`: `commit` per form, `held` equal to what was sent; `slide` events with `_answer` keys give
+  the announced answers for scoring afterwards.
+- A browser tab logged in as the same team shows the saved answers.
+
+## State before the game
+
+Built and smoke-tested against the live site in `--observe` (connect, replayed state) and the model with
+synthetic slides. Never tested: a real slide load, a real save, the wager and auction shapes, Пары
+(unsupported, logged as `form_unsupported`), Биржа (unsupported).

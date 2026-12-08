@@ -46,3 +46,32 @@ Everything it hears and does is logged under `games/<date>/` (gitignored).
 | `drooze/ax.py` | reading and pressing another app's controls |
 | `drooze/ears.py` | sound and screen from the capture service |
 | `drooze/voice.py` | speech into the call |
+
+## evening: «Вечерний Зум»
+
+`evening/` plays an Аскеров-style game (Выбор, Преферанс, Аукцион, Разоблачение, Момент истины; rules at
+bezdurakovclub.ru/faq) through the game site evening-zoom.club, where every team reads the slides and saves
+its answers. It is kept apart from `drooze/` until it is clear what the game styles share; it only borrows
+`drooze.zoom` to sit in the call.
+
+```
+source ~/.bash_profile
+.venv/bin/python -m evening --zoom --chat-intro
+```
+
+The site pushes the slide on show, the open answer form, the timer and the block that closes the form.
+The agent loads each pushed slide, fills in the open form with the answering model (no tools, no search),
+and saves it again whenever a new slide changes the answer, until the form closes. Разоблачение is saved
+once per riddle, and wagers once.
+
+The team login is `EZ_USER` / `EZ_PASSWORD` in `.env`, read again every few seconds: add them when the
+host hands them out. Until then, and always with `--observe`, answers are only logged. `--zoom` joins
+`ZOOM_MEETING` from `.env`, stays muted and accepts breakout rooms. Wager policy flags: `--double-at`,
+`--pref-order`, `--auction-bid`, `--reveal-at`, `--stake-from`. Logs and slides go under
+`games/<date>-evening/`.
+
+| File | Part |
+|---|---|
+| `evening/__main__.py` | the game: site events, forms, wagers, Zoom |
+| `evening/site.py` | the site's socket.io feed, slides, login and answer forms |
+| `evening/brain.py` | the answering model, one form at a time |

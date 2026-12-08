@@ -1,0 +1,121 @@
+"""The game site evening-zoom.club: its socket.io feed, the slides it shows, and the team's answer forms.
+
+Everything here is what a team's own browser does on that site: it announces itself, receives the
+page, form, timer and block events the server pushes to every team, loads the slide the server says is
+showing, and saves the team's answers through POST /answer. It never asks for a slide the server has
+not pushed, and never sends any team_id but the one the login returned.
+"""
+
+import json
+import logging
+import threading
+
+import requests
+import socketio
+
+BASE = "https://evening-zoom.club"
+UA = {"User-Agent": "Mozilla/5.0 (Macintosh) drooze-evening"}
+
+
+class Site:
+    def __init__(self, on_event, base=BASE):
+        self.base = base.rstrip("/")
+        self.http = requests.Session()
+        self.http.headers.update(UA)
+        self.on_event = on_event  # called with each "game" message, from the socket's thread
+        self.team_id, self.team_name = 0, ""
+        self.config = {}
+        self.lock = threading.Lock()
+        self.sio = socketio.Client(reconnection=True, reconnection_delay_max=10)
+        self.sio.on("connect", self._connected)
+        self.sio.on("disconnect", lambda *a: logging.warning("site: disconnected %s", a))
+        self.sio.on("game", self._game)
+        self.sio.on("inactivity_kick", self._kicked)
+
+    # -- the feed ----------------------------------------------------------------------------------
+
+    def connect(self):
+        self.load_config()
+        self.sio.connect(self.base, transports=["websocket"], headers=UA)
+
+    def _connected(self):
+        logging.info("site: connected")
+        self.presence()
+
+    def presence(self):
+        self.sio.emit("presence", {"role": "user", "team_id": self.team_id, "team_name": self.team_name})
+
+    def _kicked(self, *a):
+        # the browser gives up here; the agent reconnects, which the server then serves like a reload
+        logging.warning("site: kicked for inactivity, reconnecting")
+        threading.Thread(target=self._reconnect, daemon=True).start()
+
+    def _reconnect(self):
+        try:
+            self.sio.disconnect()
+            self.sio.connect(self.base, transports=["websocket"], headers=UA)
+        except Exception as e:
+            logging.warning("site: reconnect: %s", e)
+
+    def _game(self, msg):
+        if isinstance(msg, str):
+            msg = json.loads(msg)
+        if msg.get("type") == "start_game":
+            self.load_config()
+        try:
+            self.on_event(msg)
+        except Exception:
+            logging.exception("site: handling %s", msg.get("type"))
+
+    def load_config(self):
+        """The game's settings (/map): round labels, timers, and the scoring the forms are judged by."""
+        rows = self.http.get(self.base + "/map", timeout=15).json()
+        self.config = {row["key"]: row["value"] for row in rows}
+
+    # -- slides ------------------------------------------------------------------------------------
+
+    def slide(self, page, page_key):
+        """The slide the server pushed: {"kind", "text", "title", "top_title", "page_key", "image"}."""
+        body = {"page": page, "pageKey": page_key or "", "pairImage": ""}
+        meta = self.http.post(self.base + "/page-ldr", json=body, timeout=15).json() or {}
+        out = {
+            "kind": meta.get("kind") or "image", "text": meta.get("text") or "", "title": meta.get("title") or "",
+            "top_title": meta.get("topTitle") or "", "page_key": page_key or "", "image": None,
+        }
+        if out["kind"] != "text":
+            r = self.http.post(self.base + "/img-ldr", json=body, timeout=20)
+            if r.ok and r.content:
+                out["image"] = (r.headers.get("Content-Type") or "image/jpeg", r.content)
+        return out
+
+    # -- the team ----------------------------------------------------------------------------------
+
+    def post(self, body):
+        """POST /answer; the reply is a list whose first item is #SUCCESS# or #ERROR#."""
+        r = self.http.post(self.base + "/answer", json=body, timeout=15)
+        r.raise_for_status()
+        reply = r.json()
+        if not isinstance(reply, list):
+            return ["#ERROR#", str(reply)]
+        if reply and reply[0] not in ("#SUCCESS#", "#ERROR#"):
+            reply = ["#ERROR#", str(reply[0])]
+        return reply
+
+    def login(self, user, password):
+        """Log in as the team; returns an error text, or None on success."""
+        reply = self.post({"name": "login", "user": user, "password": password})
+        if reply[0] != "#SUCCESS#":
+            return reply[1] if len(reply) > 1 else "login refused"
+        if len(reply) > 3 and reply[3] == 1:
+            return "the site requires this team's password to be changed first: do it in a browser"
+        self.team_id, self.team_name = reply[1], reply[2]
+        self.presence()
+        return None
+
+    def save(self, body):
+        """Save one of the team's forms: body without team_id and save, which are added here."""
+        return self.post({**body, "team_id": self.team_id, "save": 1})
+
+    def read(self, body):
+        """Read back what the site holds for one of the team's forms."""
+        return self.post({**body, "team_id": self.team_id, "read": 1})
