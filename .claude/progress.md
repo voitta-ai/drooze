@@ -133,9 +133,7 @@ $12.9 of OpenRouter credit was left on 2026-12-08.
 ## Start (game Mac)
 
 ```
-open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam
-~/g/git.debedb/operationbi/capture/capturectl start --host 127.0.0.1
-source ~/.bash_profile && .venv/bin/python -m evening --zoom --chat-intro --banter --camera
+evening/play.sh            # OBS, capture service, then the agent; `evening/play.sh --observe` saves nothing
 ```
 
 ## After the game
