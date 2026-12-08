@@ -105,13 +105,22 @@ def muted():
 
 
 def set_muted(want):
-    for name in ("Unmute my audio", "Mute my audio"):
+    """Mute or unmute, and check it took: Zoom 7 can ignore an accessibility press, so a real click follows."""
+    for attempt in range(3):
+        if muted() is want:
+            return True
+        name = "Unmute my audio" if muted() else "Mute my audio"
         buttons = ax.find(pid(), name, role="AXButton")
-        if buttons:
-            if (name == "Unmute my audio") != want:
-                return True
-            return ax.press(buttons[0])
-    return False
+        if not buttons:
+            time.sleep(1)
+            continue
+        if attempt == 0:
+            ax.press(buttons[0])
+        else:
+            activate()
+            click_at(buttons[0])
+        time.sleep(1)
+    return muted() is want
 
 
 def in_breakout():

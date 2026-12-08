@@ -368,13 +368,13 @@ class Game:
                 time.sleep(4)
             else:
                 self.record("audio_devices_not_set")
-        zoom.set_muted(True)
+        self.record("muted", ok=zoom.set_muted(True))
         if args.camera:  # her looping portrait from OBS Virtual Camera, which Zoom must have as its camera
             from drooze import ax
 
             started = [ax.press(b) for b in ax.find(zoom.pid(), "Start video", role="AXButton")[:1]]
             self.record("camera", started=bool(started))
-        introduced, where = not args.chat_intro, None
+        introduced, where, tries = not args.chat_intro, None, 0
         while True:
             time.sleep(2)
             try:
@@ -386,8 +386,10 @@ class Game:
                     if self.talk:
                         self.talk.zoom_where = now
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
-                    introduced = True
-                    self.record("chat_intro", sent=zoom.chat(CHAT_INTRO))
+                    tries += 1
+                    sent = zoom.chat(CHAT_INTRO)
+                    introduced = sent or tries >= 5  # the participants list may not be filled in yet
+                    self.record("chat_intro", sent=sent, attempt=tries)
             except Exception as e:  # the client redraws its windows under us
                 logging.warning("zoom: %s", e)
 
