@@ -141,6 +141,10 @@ evening/play.sh game       # OBS, capture, agent; `evening/play.sh test` uses ZO
 - Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
   into this repo, so drooze and evening need nothing outside it.
 - Open the PR from the `evening` branch.
+- Disclose to Michael (the host): on 2026-12-08, about 14:08-14:21 Pacific, while we were debugging the
+  Zoom join before the game, the agent joined the game's meeting by mistake (`--test` was accepted but
+  ignored; fixed in b295601). Its listener heard and logged one question read aloud there. The entry was
+  deleted from the logs, was never sent to the answering model for a form, and its text is not kept here.
 
 ## State before the game
 
