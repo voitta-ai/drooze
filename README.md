@@ -56,8 +56,9 @@ its answers. It is kept apart from `drooze/` until it is clear what the game sty
 
 ```
 source ~/.bash_profile
+open -a OBS --args --profile Syroezhkina --collection Syroezhkina --startvirtualcam   # for --camera
 ~/g/git.debedb/operationbi/capture/capturectl start --host 127.0.0.1   # for --listen and --banter
-.venv/bin/python -m evening --zoom --chat-intro --banter
+.venv/bin/python -m evening --zoom --chat-intro --banter --camera
 ```
 
 The player is Сыроежкина, a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
