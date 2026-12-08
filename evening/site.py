@@ -9,6 +9,7 @@ not pushed, and never sends any team_id but the one the login returned.
 import json
 import logging
 import threading
+import time
 
 import requests
 import socketio
@@ -35,8 +36,16 @@ class Site:
     # -- the feed ----------------------------------------------------------------------------------
 
     def connect(self):
-        self.load_config()
-        self.sio.connect(self.base, transports=["websocket"], headers=UA)
+        """Connect, retrying: a refused first connection is not a reason to miss the game."""
+        for attempt in range(1, 31):
+            try:
+                self.load_config()
+                self.sio.connect(self.base, transports=["websocket"], headers=UA, wait_timeout=15)
+                return
+            except Exception as e:
+                logging.warning("site: connect attempt %d: %s", attempt, e)
+                time.sleep(min(30, 2 * attempt))
+        raise SystemExit("could not connect to the game site")
 
     def _connected(self):
         logging.info("site: connected")

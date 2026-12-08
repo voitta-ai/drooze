@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import subprocess
 import threading
 import time
 
@@ -338,6 +339,17 @@ class Game:
 
         args = self.args
         if args.meeting:
+            # Zoom must hold nothing but this meeting: whatever it had open (another meeting, a preview, a rejoin
+            # offer) is closed first, so pressing Join later can only ever join this one.
+            subprocess.run(["osascript", "-e", 'tell application "zoom.us" to quit'], capture_output=True)
+            for _ in range(20):
+                if not zoom.pid():
+                    break
+                time.sleep(0.5)
+            else:  # it asked before quitting (it was in a meeting): this Mac's Zoom is hers, so it is stopped
+                subprocess.run(["pkill", "-x", "zoom.us"], capture_output=True)
+                time.sleep(2)
+            self.record("zoom_joining", host=args.zoom_host, meeting=args.meeting, test=args.test)
             zoom.join(args.zoom_host, args.meeting, args.name, args.passcode)
         waited = time.time()
         while zoom.state() not in ("main", "room"):
