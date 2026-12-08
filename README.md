@@ -55,9 +55,36 @@ its answers. It is kept apart from `drooze/` until it is clear what the game sty
 `drooze.zoom` to sit in the call.
 
 ```
-source ~/.bash_profile
-evening/play.sh game   # or `test` for our own meeting; starts OBS and the capture service if needed, then the agent; extra arguments go to it
+evening/play.sh game             # the game's meeting (ZOOM_MEETING)
+evening/play.sh test --observe   # our own meeting (ZOOM_TEST_MEETING), saving nothing to the site
 ```
+
+`play.sh` loads `~/.bash_profile`, quits Zoom so it holds only the meeting she opens, starts OBS (her
+camera) and the capture service (her ears) if they are not running, then the agent; extra arguments go to
+the agent. Ctrl-C stops the agent only: leave the meeting in Zoom too.
+
+### Before the first run on a Mac
+
+1. The terminal that runs `play.sh` needs Accessibility and Screen & System Audio Recording (System
+   Settings → Privacy & Security), and BlackHole 2ch must be installed.
+2. Zoom on this Mac is hers alone and signed out: host test meetings from another device. One Zoom app
+   cannot be in two meetings, and a host on the same Mac pulls her into the host's meeting.
+3. Run `.venv/bin/python evening/make_avatar.py obs` once to create the OBS profile and scene `Syroezhkina` (the looping
+   `evening/avatar/loop.mp4`).
+4. Approve the OBS Virtual Camera: start OBS, click Start Virtual Camera, allow it in System Settings →
+   General → Login Items & Extensions. `systemextensionsctl list` should show it `[activated enabled]`
+   and `system_profiler SPCameraDataType` should list "OBS Virtual Camera". (The "Media Extension"
+   switch on OBS's row there may stay off; the camera does not need it.)
+5. Quit and reopen Zoom (it lists cameras only at launch), then Settings → Video & effects → Camera:
+   choose "OBS Virtual Camera" and check that the preview shows her portrait. If it shows the FaceTime
+   camera, do not run with `--camera`: she would show this Mac's camera under her name.
+6. Set `ZOOM_*` and `ZOOM_TEST_*` in `.env` (see `.env.example`); the test meeting must not be the game's.
+
+### Each run
+
+Run `evening/play.sh test --observe` first and admit her from the waiting room: her tile shows the
+portrait, her microphone is BlackHole (the log says `audio_devices_set`), and after about 15 quiet
+seconds she says her introduction. Then `evening/play.sh game` for the game.
 
 The player is Сыроежкина, a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
 host is told she is an AI (`--chat-intro`, privately); the other teams learn it at the end, and no line she
@@ -85,7 +112,7 @@ its own team's forms, checks every save against the round's rules (Аукцио�
 
 The team login is `EZ_USER` / `EZ_PASSWORD` in `.env`, read again every few seconds: add them when the
 host hands them out. Until then, and always with `--observe`, answers are only logged. `--zoom` joins
-`ZOOM_MEETING` from `.env`, stays muted and accepts breakout rooms. Wager policy flags: `--double-at`,
+`ZOOM_MEETING` from `.env` (`ZOOM_TEST_MEETING` with `--test`), stays muted and accepts breakout rooms. Wager policy flags: `--double-at`,
 `--pref-order`, `--auction-bid`, `--reveal-at`, `--stake-from`. Logs and slides go under
 `games/<date>-evening/`.
 
