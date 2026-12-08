@@ -83,8 +83,8 @@ the agent. Ctrl-C stops the agent only: leave the meeting in Zoom too.
 ### Each run
 
 Run `evening/play.sh test --observe` first and admit her from the waiting room: her tile shows the
-portrait, her microphone is BlackHole (the log says `audio_devices_set`), and after about 15 quiet
-seconds she says her introduction. Then `evening/play.sh game` for the game.
+portrait, her microphone is BlackHole (the log says `audio_devices_set`), and when you speak to her
+("Сыроежкина, ты нас слышишь?") she answers with her introduction. Then `evening/play.sh game` for the game.
 
 The player is Сыроежкина, a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
 host is told she is an AI (`--chat-intro`, privately); the other teams learn it at the end, and no line she
@@ -94,8 +94,9 @@ Answers come from a waterfall of models (`ANSWER_RUNGS`): Claude Opus through Cl
 subscription in `CLAUDE_OAUTH_TOKEN`, then OpenRouter, then the Codex CLI on its ChatGPT login, then Gemini.
 A rung that fails is skipped for two minutes. `--listen` sends the last minute of the call to the `LISTEN_`
 model while someone talks, and passes what the host says aloud to the answers. `--banter` speaks her
-introduction and then a line of banter (Milena's voice, into BlackHole) while people wait: no form open,
-the room idle and quiet, at most every `--banter-every` seconds. If Zoom keeps her muted after she
+introduction and then a line of banter (Milena's voice, into BlackHole) only when someone in the call
+speaks to her: no form open, the call quiet again, at most every `--banter-every` seconds. Her lines say
+nothing about the game she could only know from the site. If Zoom keeps her muted after she
 unmutes (the host muted her), she says nothing and tries again at the next chance.
 
 The site pushes the slide on show, the open answer form, the timer and the block that closes the form.

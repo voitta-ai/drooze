@@ -2,12 +2,13 @@
 
 Listening: while someone is talking, the last minute of the call is sent to the LISTEN_ model (see
 .env.example) every LISTEN_EVERY seconds. What the host says that bears on the answers (a clarification,
-a correction, a question read aloud) goes to the answering model next to the slides; whether the room is
-just waiting decides when she may talk.
+a correction, a question read aloud) goes to the answering model next to the slides; being spoken to is her cue
+to talk.
 
-Talking: only while people wait (no form open on the site, the listener says nobody is playing, and the
-call has been quiet a while), at most once every few minutes. The first thing she says is her
-introduction; after that, a line of banter in the manner of Электроник, as a schoolgirl. Only the host is
+Talking: only when someone in the call speaks to her (the listener hears her addressed), no form is open
+on the site and the call has gone quiet; at most once every --banter-every seconds. The first thing she
+says is her introduction; after that, a line of banter in the manner of Электроник, as a schoolgirl. No
+line says anything about the game she could only know from the site. Only the host is
 told she is an AI (privately, by chat); the other teams learn it at the end.
 """
 
@@ -30,7 +31,6 @@ SPOKEN_INTRO = (
     "Ответы сдаю через сайт игры, как все. Вероятность того, что игра мне понравится, оцениваю как высокую."
 )
 BANTER = [
-    "Пока все ждут, сообщаю: я посчитала, сегодня будет около сорока вопросов. Погрешность плюс-минус один.",
     "Я учусь улыбаться. Сейчас я улыбаюсь. Это заметно?",
     "Сыроежкина на связи. Эмоции: спокойствие. Готовность: сто процентов.",
     "Мне нравится эта игра. Кажется, это первое, что я делаю не для других, а для себя.",
@@ -74,6 +74,7 @@ class Talk:
         self.ears = Ears(capture)
         self.heard = []  # what the host said lately that bears on the answers
         self.waiting = False
+        self.cued = 0  # when someone last spoke to her; she speaks only after that
         self.spoken = 0  # when she last spoke
         self.lines = 0
         self.zoom_where = None
@@ -109,6 +110,8 @@ class Talk:
             if said and said not in self.heard:
                 self.heard = (self.heard + [said])[-8:]
                 self.game.dirty.set()
+            if got["addressed"]:
+                self.cued = time.time()
             if said or got["addressed"]:
                 self.game.record("heard", **got)
 
@@ -116,7 +119,8 @@ class Talk:
         game = self.game
         with game.lock:
             form_open = game.form is not None and not game.blocked
-        return (self.zoom_where == "main" and not form_open and self.waiting and self.ears.quiet(15)
+        return (self.zoom_where == "main" and not form_open and self.cued > self.spoken
+                and time.time() - self.cued < 120 and self.ears.quiet(3)
                 and time.time() - self.spoken >= (0 if self.lines == 0 else self.banter_every))
 
     def speak(self, line):
