@@ -119,16 +119,34 @@ class Talk:
         return (self.zoom_where == "main" and not form_open and self.waiting and self.ears.quiet(15)
                 and time.time() - self.spoken >= (0 if self.lines == 0 else self.banter_every))
 
-    def talk(self):
-        from drooze import voice
+    def speak(self, line):
+        """Unmute, say the line into Zoom's microphone, mute again. 'muted' if Zoom keeps her muted."""
+        import subprocess
 
+        from drooze import voice, zoom
+
+        zoom.set_muted(False)
+        time.sleep(0.8)  # the toolbar takes a moment to change, and Zoom drops the first syllable after an unmute
+        if zoom.muted() is not False:  # the host muted her, or unmuting needs the host's permission: stay silent
+            zoom.set_muted(True)
+            return "muted"
+        try:
+            done = subprocess.run(["say", "-v", voice.VOICE, "-a", zoom.MIC, line], timeout=120).returncode == 0
+        except subprocess.TimeoutExpired:
+            done = False
+        time.sleep(0.4)
+        zoom.set_muted(True)
+        return "spoke" if done else "failed"
+
+    def talk(self):
         while True:
             time.sleep(3)
             if not self.may_talk():
                 continue
             line = SPOKEN_INTRO if self.lines == 0 else BANTER[(self.lines - 1) % len(BANTER)]
-            self.lines += 1
             self.spoken = time.time()
-            done = voice.say(line)
-            self.game.record("spoke", text=line, done=done)
+            outcome = self.speak(line)
+            self.game.record("speak", text=line, outcome=outcome)
+            if outcome == "spoke":
+                self.lines += 1  # a line she could not say is kept for the next chance
             self.spoken = time.time()

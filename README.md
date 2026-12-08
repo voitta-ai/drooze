@@ -69,7 +69,8 @@ subscription in `CLAUDE_OAUTH_TOKEN`, then OpenRouter, then the Codex CLI on its
 A rung that fails is skipped for two minutes. `--listen` sends the last minute of the call to the `LISTEN_`
 model while someone talks, and passes what the host says aloud to the answers. `--banter` speaks her
 introduction and then a line of banter (Milena's voice, into BlackHole) while people wait: no form open,
-the room idle and quiet, at most every `--banter-every` seconds.
+the room idle and quiet, at most every `--banter-every` seconds. If Zoom keeps her muted after she
+unmutes (the host muted her), she says nothing and tries again at the next chance.
 
 The site pushes the slide on show, the open answer form, the timer and the block that closes the form.
 The agent loads each pushed slide, fills in the open form with the answering model (no tools, no search),
