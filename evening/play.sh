@@ -37,7 +37,7 @@ fi
 vcam_on() {
   local log
   log=$(ls -t ~/Library/Application\ Support/obs-studio/logs/*.txt 2>/dev/null | head -1)
-  [ -n "$log" ] && grep -E '==== Virtual Camera (Start|Stop)' "$log" | tail -1 | grep -q Start
+  [ -n "$log" ] && grep -E 'Starting Virtual Camera output|Virtual Camera Stop' "$log" | tail -1 | grep -q Starting
 }
 CAMERA=(--camera)
 if ! vcam_on; then

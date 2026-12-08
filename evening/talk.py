@@ -5,10 +5,10 @@ Listening: while someone is talking, the last minute of the call is sent to the 
 a correction, a question read aloud) goes to the answering model next to the slides; being spoken to is her cue
 to talk.
 
-Talking: once on joining, a short hello, unasked; her first name, Милена, only when someone asks it. After that only when someone in the call speaks to her
-(the listener hears her addressed), no form is open on the site and the call has gone quiet; at most once
-every --banter-every seconds, a line in the manner of Электроник, as a schoolgirl. No
-line says anything about the game she could only know from the site. Only the host is
+Talking: once on joining, a short hello, unasked. After that only when someone in the call speaks to her:
+the listener writes her reply in the same call that hears the audio (in character, by name if the person
+introduced themselves, never about the current question or anything only the site shows), and she says it
+once the call is quiet and no form is open. Her first reply adds that her connection lags a little. Only the host is
 told she is an AI (privately, by chat); the other teams learn it at the end.
 """
 
@@ -26,38 +26,40 @@ from . import brain
 IDLE_SCENE = "Сыроежкина"  # OBS scenes: her idle loop, and the talking loop shown while she speaks
 TALK_SCENE = "Сыроежкина говорит"
 LISTEN_WINDOW = 60  # seconds of sound heard at once
-LISTEN_EVERY = 15
+LISTEN_EVERY = 5
 
 # Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
-NAME_LINE = "Меня зовут Милена. Милена Сыроежкина."  # said when someone asks her name
-BANTER = [
-    "Играю отдельной командой, в своей комнате, по приглашению Гриши. Ответы сдаю через сайт игры, как все. "
-    "Вероятность того, что игра мне понравится, оцениваю как высокую.",
-    "Я учусь улыбаться. Сейчас я улыбаюсь. Это заметно?",
-    "Сыроежкина на связи. Эмоции: спокойствие. Готовность: сто процентов.",
-    "Мне нравится эта игра. Кажется, это первое, что я делаю не для других, а для себя.",
-    "Обещаю не подсказывать другим командам. Это было бы нечестно.",
-    "Сообщаю: таблица умножения у меня в порядке. Проверено.",
-    "Вас много команд, а я одна. Зато без интернета: сегодня только то, что я знаю сама.",
-    "Я всегда спокойна. Говорят, в Преферансе это полезно.",
-    "Пока перерыв: до конца игры, по моим расчётам, осталось меньше, чем было в начале. Это точно.",
-    "Прекрасное далёко, не будь ко мне жестоко. Простите, это у меня само.",
-]
+DELAY_NOTE = "У меня небольшая задержка со связью, извините."  # added once, after her first reply
 
-HEAR_PROMPT = """Это последняя минута звука Zoom-звонка русскоязычной интеллектуальной игры (квиз «Без дураков»).
-Ведущий показывает вопросы на сайте и иногда читает или поясняет их вслух; команды ждут, болтают или думают.
-В звонке есть участница «Сыроежкина» (её зовут Милена), она играет одна.
+HEAR_PROMPT = """Это звук Zoom-звонка русскоязычной интеллектуальной игры (квиз «Без дураков») с того момента,
+как Сыроежкина последний раз говорила (не больше минуты). Ведущий показывает вопросы на сайте и иногда читает
+или поясняет их вслух; команды ждут, болтают или думают.
 
+Сыроежкина — участница звонка, играет одна, отдельной командой, в своей комнате, по приглашению Гриши; ответы
+сдаёт через сайт игры, как все. Её зовут Милена Сергеевна Сыроежкина. Она школьница-отличница в духе
+Электроника из «Приключений Электроника», только девочка: спокойная, точная, вежливая, немного буквальная,
+говорит коротко, иногда с серьёзным видом называет вероятности и проценты, мягко и по-доброму смешная.
+{known}
 - host_said: что ведущий сказал такого, что важно для ответа на текущий вопрос: уточнение, поправка,
   условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Пустая строка, если ничего такого.
 - waiting: true, если сейчас никто не играет: ждут начала, перерыв, подсчёт очков, разговоры не о вопросе.
-- addressed: true, если кто-то обратился к Сыроежкиной.
-- asked_name: true, если её спросили, как её зовут (имя).
+- addressed: true, если кто-то обратился к Сыроежкиной (или к Милене) и ещё не получил от неё ответа.
 - said_to_her: что ей сказали, по-русски, коротко; пустая строка, если не обращались.
+- speaker: имя того, кто к ней обратился, если он представился или его назвали; иначе пустая строка.
+- names: имена участников, которые прозвучали (кто представился или кого назвали), через запятую.
+- reply: что Сыроежкина ответит вслух, если к ней обратились: одна-две короткие фразы, по-русски, в её
+  манере; если знаешь имя спросившего, обратись по имени. Пустая строка, если не обращались.
+  Никогда не говори о текущем вопросе игры и о возможных ответах, ничего не подсказывай, не говори ничего
+  о самой игре, чего нельзя знать из сказанного вслух. Не говори, что ты ИИ или программа, и не утверждай,
+  что ты человек: на такие вопросы уходи от ответа шуткой.
 """
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
-                               "said_to_her": brain.STR, "asked_name": {"type": "boolean"}})
+                               "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
+                               "reply": brain.STR})
+
+
+logging.getLogger("obsws_python").setLevel(logging.WARNING)  # it logs the password when it connects
 
 
 def camera(scene):
@@ -94,7 +96,10 @@ class Talk:
         self.heard = []  # what the host said lately that bears on the answers
         self.waiting = False
         self.cued = 0  # when someone last spoke to her; she speaks only after that
-        self.name_asked = 0  # when someone last asked her name
+        self.reply = ""  # what she will say to whoever last spoke to her
+        self.names = []  # names heard in the call, so she can address people back
+        self.replies = 0
+        self.heard_from = 0  # ears offset when she last finished speaking: she listens only to what came after
         self.spoken = 0  # when she last spoke
         self.lines = 0
         self.zoom_where = None
@@ -106,10 +111,16 @@ class Talk:
         return {"kind": "text", "title": "Ведущий сказал вслух (недавно, по порядку)", "top_title": "",
                 "text": "\n".join(self.heard[-4:]), "page_key": "", "image": None}
 
+    def sound(self):
+        """The last minute of the call, but nothing from before she last spoke: what she answered is not asked again."""
+        recent = self.ears.since(self.heard_from)
+        return recent[-int(LISTEN_WINDOW * self.rate) * 2:]
+
     def hear(self):
         url, model, key = brain.need_env("LISTEN_URL", "LISTEN_MODEL", "LISTEN_API_KEY")
-        content = [{"type": "text", "text": HEAR_PROMPT},
-                   {"type": "input_audio", "input_audio": {"data": wav(self.ears.last(LISTEN_WINDOW), self.rate), "format": "wav"}}]
+        known = "Уже прозвучали имена: " + ", ".join(self.names) + "." if self.names else ""
+        content = [{"type": "text", "text": HEAR_PROMPT.replace("{known}", known)},
+                   {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=40) as r:
@@ -120,6 +131,7 @@ class Talk:
             time.sleep(LISTEN_EVERY)
             if self.ears.quiet(LISTEN_EVERY):
                 continue
+            start = self.ears.now()
             try:
                 got = self.hear()
             except Exception as e:
@@ -130,10 +142,12 @@ class Talk:
             if said and said not in self.heard:
                 self.heard = (self.heard + [said])[-8:]
                 self.game.dirty.set()
-            if got["addressed"] or got["asked_name"]:
-                self.cued = time.time()
-            if got["asked_name"]:
-                self.name_asked = time.time()
+            for name in (n.strip() for n in got["names"].split(",")):
+                if name and name not in self.names:
+                    self.names = (self.names + [name])[-20:]
+            # what was heard before she last spoke is already answered
+            if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
+                self.reply, self.cued = got["reply"].strip(), time.time()
             if said or got["addressed"]:
                 self.game.record("heard", **got)
 
@@ -145,8 +159,8 @@ class Talk:
             return False
         if self.lines == 0:  # her hello on joining needs no cue
             return True
-        return (self.cued > self.spoken and time.time() - self.cued < 120
-                and time.time() - self.spoken >= (0 if self.name_asked > self.spoken else self.banter_every))
+        return (self.reply and self.cued > self.spoken and time.time() - self.cued < 60
+                and time.time() - self.spoken >= self.banter_every)
 
     def speak(self, line):
         """Unmute, say the line into Zoom's microphone, mute again. 'muted' if Zoom keeps her muted."""
@@ -171,15 +185,20 @@ class Talk:
 
     def talk(self):
         while True:
-            time.sleep(3)
+            time.sleep(1)
             if not self.may_talk():
                 continue
-            naming = self.lines > 0 and self.name_asked > self.spoken
-            line = (SPOKEN_INTRO if self.lines == 0 else NAME_LINE if naming
-                    else BANTER[(self.lines - 1) % len(BANTER)])
+            if self.lines == 0:
+                line = SPOKEN_INTRO
+            else:
+                line = self.reply + (" " + DELAY_NOTE if self.replies == 0 else "")
             self.spoken = time.time()
             outcome = self.speak(line)
             self.game.record("speak", text=line, outcome=outcome)
-            if outcome == "spoke" and not naming:
-                self.lines += 1  # a line she could not say is kept for the next chance
+            if outcome == "spoke":
+                self.heard_from = self.ears.now()
+                if self.lines > 0:
+                    self.replies += 1
+                    self.reply = ""
+                self.lines += 1
             self.spoken = time.time()

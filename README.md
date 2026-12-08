@@ -94,9 +94,10 @@ Answers come from a waterfall of models (`ANSWER_RUNGS`): Claude Opus through Cl
 subscription in `CLAUDE_OAUTH_TOKEN`, then OpenRouter, then the Codex CLI on its ChatGPT login, then Gemini.
 A rung that fails is skipped for two minutes. `--listen` sends the last minute of the call to the `LISTEN_`
 model while someone talks, and passes what the host says aloud to the answers. `--banter` speaks her
-hello once on joining, then a line of banter (Milena's voice, into BlackHole) only when someone in the call
-speaks to her: no form open, the call quiet again, at most every `--banter-every` seconds. Her lines say
-nothing about the game she could only know from the site. If Zoom keeps her muted after she
+hello once on joining (Milena's voice, into BlackHole), then replies only when someone in the call speaks
+to her: the listener writes the reply as it hears the call, in character and by name if the person
+introduced themselves, never about the current question or anything only the site shows. Her first reply
+adds that her connection lags a little. If Zoom keeps her muted after she
 unmutes (the host muted her), she says nothing and tries again at the next chance.
 
 The site pushes the slide on show, the open answer form, the timer and the block that closes the form.
