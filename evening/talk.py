@@ -26,7 +26,8 @@ from . import brain
 IDLE_SCENE = "Сыроежкина"  # OBS scenes: her idle loop, and the talking loop shown while she speaks
 TALK_SCENE = "Сыроежкина говорит"
 LISTEN_WINDOW = 60  # seconds of sound heard at once
-LISTEN_EVERY = 5
+LISTEN_EVERY = 10  # while people talk on without a pause
+PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a fixed beat
 
 # Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
@@ -42,7 +43,8 @@ HEAR_PROMPT = """Это звук Zoom-звонка русскоязычной и
 говорит коротко, иногда с серьёзным видом называет вероятности и проценты, мягко и по-доброму смешная.
 {known}
 - host_said: что ведущий сказал такого, что важно для ответа на текущий вопрос: уточнение, поправка,
-  условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Пустая строка, если ничего такого.
+  условие, текст вопроса, если он прочитан вслух. По-русски, коротко. Только то, что действительно слышно
+  в записи; если речь неразборчива или её нет, пустая строка. Пустая строка, если ничего такого.
 - waiting: true, если сейчас никто не играет: ждут начала, перерыв, подсчёт очков, разговоры не о вопросе.
 - addressed: true, если кто-то обратился к Сыроежкиной (или к Милене) и ещё не получил от неё ответа.
 - said_to_her: что ей сказали, по-русски, коротко; пустая строка, если не обращались.
@@ -126,12 +128,26 @@ class Talk:
         with urllib.request.urlopen(req, timeout=40) as r:
             return json.loads(json.load(r)["choices"][0]["message"]["content"])
 
+    def spoke_since(self, offset):
+        """True if something was said in the call after that ears offset."""
+        import array
+
+        from drooze.ears import SILENCE
+
+        samples = array.array("h", self.ears.since(offset))
+        return bool(samples) and max(max(samples), -min(samples)) >= SILENCE
+
     def listen(self):
+        last, last_at = self.ears.now(), time.time()
         while True:
-            time.sleep(LISTEN_EVERY)
-            if self.ears.quiet(LISTEN_EVERY):
+            time.sleep(0.3)
+            if not self.spoke_since(last):
                 continue
-            start = self.ears.now()
+            # a remark ended (a short pause), or people have talked on for a while without one
+            if not self.ears.quiet(PAUSE) and time.time() - last_at < LISTEN_EVERY:
+                continue
+            start = last = self.ears.now()
+            last_at = time.time()
             try:
                 got = self.hear()
             except Exception as e:
@@ -148,14 +164,16 @@ class Talk:
             # what was heard before she last spoke is already answered
             if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
                 self.reply, self.cued = got["reply"].strip(), time.time()
-            if said or got["addressed"]:
+            if said or got["addressed"] or got["said_to_her"]:
                 self.game.record("heard", **got)
+            else:
+                logging.info("heard nothing for her (%.1f s)", time.time() - last_at)
 
     def may_talk(self):
         game = self.game
         with game.lock:
             form_open = game.form is not None and not game.blocked
-        if self.zoom_where != "main" or form_open or not self.ears.quiet(3):
+        if self.zoom_where != "main" or form_open or not self.ears.quiet(PAUSE):
             return False
         if self.lines == 0:  # her hello on joining needs no cue
             return True
