@@ -31,7 +31,8 @@ CHAT_INTRO = (
     "в своей комнате. Ответы сдаю через сайт игры, как все команды. Чат я не читаю: если что-то нужно, "
     "скажите, пожалуйста, Грише."
 )
-TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "genium", "genium_tab", "sprint", "sprint_tab",
+EXCHANGE_BETS = [100, 300, 500, 700, 1000]
+TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
               "sprint_final_tab", "sprint_mini_tab"}
 KEEP_SLIDES = 15  # the most slides the model is shown at once
 
@@ -173,6 +174,8 @@ class Game:
             body = {"name": "auction", "module": "auction", "round": rnd}
             body.update({f"val{n}": v for n, v in enumerate(values, 1)})
             return self.save(form, body)
+        if name == "pair":
+            return self.pairs(form, slides)
         if name in TEXT_FORMS:
             module = "genium" if name.startswith("genium") else "sprint" if name.startswith("sprint") else name
             need = "open"
@@ -192,11 +195,33 @@ class Game:
                 return
             if name == "reveal" and not self.reveal_now(reveal_id, got["confidence"]):
                 return self.record("reveal_wait", form=form["key"], clue=reveal_id, confidence=got["confidence"])
+            bet = self.exchange_bet(rnd, got["confidence"]) if name == "exchange" else None
             if self.save(form, {"name": "entry", "module": module, "round": rnd, "value": answer,
-                                "reveal_id": reveal_id, "bet": None}) and name == "reveal":
+                                "reveal_id": reveal_id, "bet": bet}) and name == "reveal":
                 self.revealed.add(rnd)
             return
         self.record("form_unsupported", form=form["key"])
+
+    def exchange_bet(self, rnd, confidence):
+        """Биржа: of the bets this round has not used on other questions, the surer the answer, the bigger the bet."""
+        used = []
+        if self.site.team_id:
+            held = self.site.read({"name": "entry", "module": "exchange", "round": rnd, "value": "", "reveal_id": 0, "bet": None})
+            own = held[2] if len(held) > 2 else None
+            used = [int(b) for b in held[3:] if str(b).isdigit() and b != own]
+        free = [b for b in EXCHANGE_BETS if b not in used] or EXCHANGE_BETS
+        return free[min(len(free) - 1, confidence * len(free) // 100)]
+
+    def pairs(self, form, slides):
+        if not self.site.team_id:
+            return self.record("pairs_wait", form=form["key"], why="the lists come from the site only after login")
+        rows = self.site.post({"team_id": self.site.team_id, "name": "pair_set", "pairs_text": ""})
+        rows = [r for r in rows[1:] if isinstance(r, dict)] if rows[0] == "#SUCCESS#" else []
+        if not rows:
+            return self.record("pairs_failed", form=form["key"], reply=rows)
+        letters, got = brain.pairs(self.model, rows, slides)
+        self.record("answer", form=form["key"], rows=rows, letters=letters, items=got["items"], reason=got["reason"])
+        self.save(form, {"name": "pair_set", "module": "pair", "round": 0, "pairs_text": "".join(letters)})
 
     def reveal_now(self, clue, confidence):
         """Answer a riddle at this clue if sure enough, or at the last clue if the bet is worth more than nothing."""
@@ -243,11 +268,15 @@ class Game:
         with self.lock:
             if self.blocked or not self.form or self.form["key"] != form["key"]:
                 return self.record("too_late", form=form["key"], body=body)
-        reply = self.site.save(body)
+        wire = {k: v for k, v in body.items() if not (body["name"] == "pair_set" and k in ("module", "round"))}
+        reply = self.site.save(wire)
         if reply[0] != "#SUCCESS#":
             return self.record("commit_failed", form=form["key"], body=body, reply=reply)
         self.saved[form["key"]] = value
-        held = self.site.read({k: v for k, v in body.items() if k in ("name", "module", "round", "value", "reveal_id", "bet")})
+        if body["name"] == "pair_set":  # read back the way the site's own page does
+            held = self.site.post({"team_id": self.site.team_id, "name": "pair_set", "pairs_text": ""})
+        else:
+            held = self.site.read({k: v for k, v in body.items() if k in ("name", "module", "round", "value", "reveal_id", "bet")})
         self.record("commit", form=form["key"], body=body, reply=reply, held=held)
         return True
 

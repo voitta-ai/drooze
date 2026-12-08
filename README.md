@@ -62,7 +62,9 @@ source ~/.bash_profile
 The site pushes the slide on show, the open answer form, the timer and the block that closes the form.
 The agent loads each pushed slide, fills in the open form with the answering model (no tools, no search),
 and saves it again whenever a new slide changes the answer, until the form closes. Разоблачение is saved
-once per riddle, and wagers once.
+once per riddle, and wagers once. Пары reads both lists from the site (so it needs the login) and saves one
+letter per row with every letter used; Биржа bets bigger the surer the answer, from the bets the round has
+not used yet.
 
 The team login is `EZ_USER` / `EZ_PASSWORD` in `.env`, read again every few seconds: add them when the
 host hands them out. Until then, and always with `--observe`, answers are only logged. `--zoom` joins

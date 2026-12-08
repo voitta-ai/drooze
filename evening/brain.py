@@ -20,6 +20,10 @@ RULES = {
               "Подсказки идут по одной; показаны все, что уже открыты.",
     "auction": "«Аукцион»: тема и пять вопросов к ней номиналом 100–500; ответить можно на любые из них.",
     "moment": "«Момент истины»: один вопрос; тип ответа указан ниже.",
+    "exchange": "«Биржа»: вопрос с открытым ответом; на каждый вопрос ставится одна из ставок 100, 300, 500, "
+                "700, 1000, каждая один раз за раунд, так что confidence решает, какую ставку поставить.",
+    "pair": "«Пары»: два списка; каждому элементу левого списка нужно подобрать пару из правого. "
+            "Все 15 пар верно — большой бонус, иначе очки за каждую верную пару.",
 }
 
 PROMPT = """Ты — Доктор Уз, сильный игрок интеллектуальных викторин (как «Что? Где? Когда?» и «Своя игра»).
@@ -53,6 +57,8 @@ NEED = {
                   "Если вопроса на слайдах нет, answer — пустая строка и confidence 0.",
     "auction": "ответы на пять вопросов темы (номиналы 100, 200, 300, 400, 500, по порядку). "
                "На вопрос, которого ещё не было на слайдах, answer — пустая строка и confidence 0.",
+    "pairs": "для каждой строки левого списка, по порядку, — буква её пары из правого списка. Каждая буква "
+             "правого списка должна быть использована, лучше всего ровно по одному разу.",
     "stake": "вопроса ещё нет, известна только его тема. Оцени, с какой вероятностью ты ответишь верно на "
              "вопрос этой темы; answer — название темы, как ты его понял.",
 }
@@ -86,6 +92,7 @@ SCHEMAS = {
     "choice2": five({"type": "string", "enum": ["T", "F"]}),
     "auction": five(STR),
 }
+PAIRS = schema("pairs", {"items": {"type": "array", "items": item(STR)}, "reason": STR})
 ONE = schema("one", {"answer": STR, "reason": STR, "confidence": INT})
 
 
@@ -114,6 +121,29 @@ def chat(model, content, response_format, timeout=60):
     return json.loads(text)
 
 
+def pairs(model, rows, slides):
+    """Match the pairs: rows are the site's {pair1, letter, pair2}; returns one letter per row, every letter used."""
+    left = "\n".join(f"{n}. {r.get('pair1') or ''}" for n, r in enumerate(rows, 1))
+    right = "\n".join(f"{r['letter']}. " + str(r.get("pair2") or "").split(". ", 1)[-1] for r in rows if r.get("letter"))
+    extra = {"top_title": "", "title": "Бланк", "text": f"Левый список:\n{left}\n\nПравый список:\n{right}", "image": None}
+    got = fill(model, RULES["pair"], "pairs", [*slides, extra])
+    letters = [r["letter"] for r in rows if r.get("letter")]
+    picks = [(i["answer"].strip().rstrip(".").upper(), i["confidence"]) for i in got["items"]][:len(rows)]
+    picks += [("", 0)] * (len(rows) - len(picks))
+    picks = [(a if a in letters else "", c) for a, c in picks]
+    # a letter picked twice stays with its surest row; the other rows take the letters nobody picked
+    owner = {}
+    for n, (a, c) in sorted(enumerate(picks), key=lambda x: -x[1][1]):
+        if a and a not in owner:
+            owner[a] = n
+    free = [x for x in letters if x not in owner]
+    out = [a if a and owner.get(a) == n else "" for n, (a, _) in enumerate(picks)]
+    for n in range(len(out)):
+        if not out[n]:
+            out[n] = free.pop(0) if free else picks[n][0] or letters[0]
+    return out, got
+
+
 def fill(model, rules, need, slides):
     """Fill one form. need is a NEED key; slides are Site.slide() results, oldest first."""
     listing, images = [], []
@@ -126,7 +156,7 @@ def fill(model, rules, need, slides):
             images.append({"type": "text", "text": f"Картинка слайда [{n}]:"})
             images.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(data).decode()}})
     text = PROMPT.format(rules=rules, need=NEED[need], slides="\n\n".join(listing) or "(слайдов нет)")
-    got = chat(model, [{"type": "text", "text": text}, *images], SCHEMAS.get(need, ONE))
+    got = chat(model, [{"type": "text", "text": text}, *images], {**SCHEMAS, "pairs": PAIRS}.get(need, ONE))
     if "items" in got:  # exactly five, whatever the model returned
         blank = {"choice1": "A", "choice2": "T"}.get(need, "")
         got["items"] = (got["items"] + [{"answer": blank, "confidence": 0}] * 5)[:5]

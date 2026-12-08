@@ -105,5 +105,8 @@ matching, and no `commit_failed`.
 ## State before the game
 
 Built and smoke-tested against the live site in `--observe` (connect, replayed state) and the model with
-synthetic slides. Never tested: a real slide load, a real save, the wager and auction shapes, Пары
-(unsupported, logged as `form_unsupported`), Биржа (unsupported).
+synthetic slides. Пары and Биржа added: pairs read `{name:"pair_set", pairs_text:""}` -> rows `{pair1, letter, pair2, answer}`,
+save `pairs_text` as one letter per row; Биржа sends `bet` from 100/300/500/700/1000, each once per round
+(read back `[ok, answer, bet, used...]`). The Биржа scoring is not in the FAQ; the bet follows confidence.
+Pairs matching checked with synthetic lists. Never tested: a real slide load, a real save, the wager,
+auction, pairs and exchange shapes.
