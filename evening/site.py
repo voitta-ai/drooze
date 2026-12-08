@@ -55,16 +55,24 @@ class Site:
         self.sio.emit("presence", {"role": "user", "team_id": self.team_id, "team_name": self.team_name})
 
     def _kicked(self, *a):
-        # the browser gives up here; the agent reconnects, which the server then serves like a reload
-        logging.warning("site: kicked for inactivity, reconnecting")
-        threading.Thread(target=self._reconnect, daemon=True).start()
+        # the browser gives up here; the agent lets keep_connected() bring it back, which the server serves like a reload
+        logging.warning("site: kicked for inactivity; reconnecting")
 
-    def _reconnect(self):
-        try:
-            self.sio.disconnect()
-            self.sio.connect(self.base, transports=["websocket"], headers=UA)
-        except Exception as e:
-            logging.warning("site: reconnect: %s", e)
+    def keep_connected(self):
+        """Run for good: whenever the connection is down, connect again. The agent lives as long as this does."""
+        while True:
+            time.sleep(5)
+            if self.sio.connected:
+                continue
+            try:
+                self.sio.disconnect()
+            except Exception:
+                pass
+            try:
+                self.sio.connect(self.base, transports=["websocket"], headers=UA, wait_timeout=15)
+                logging.info("site: reconnected")
+            except Exception as e:
+                logging.warning("site: reconnect: %s", e)
 
     def _game(self, msg):
         if isinstance(msg, str):

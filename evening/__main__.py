@@ -447,7 +447,7 @@ def main():
     threading.Thread(target=game.work, daemon=True).start()
     game.site.connect()
     game.record("started", observe=args.observe, config={k: v for k, v in game.site.config.items() if k.startswith(("config.TYPE", "calc.", "GAME"))})
-    game.site.sio.wait()
+    game.site.keep_connected()  # never returns: a dropped or kicked connection is made again
 
 
 if __name__ == "__main__":
