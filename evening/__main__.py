@@ -348,8 +348,14 @@ class Game:
             zoom.accept_prompts()
         self.record("zoom_joined", name=args.name)
         time.sleep(3)
-        if args.banter and not zoom.set_audio_devices():  # her speech is played into the microphone Zoom listens to
-            self.record("audio_devices_not_set")
+        if args.banter:  # her speech is played into the microphone Zoom listens to; the toolbar may not be ready yet
+            for attempt in range(3):
+                if zoom.set_audio_devices():
+                    self.record("audio_devices_set", attempt=attempt + 1)
+                    break
+                time.sleep(4)
+            else:
+                self.record("audio_devices_not_set")
         zoom.set_muted(True)
         if args.camera:  # her looping portrait from OBS Virtual Camera, which Zoom must have as its camera
             from drooze import ax
