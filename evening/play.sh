@@ -6,11 +6,12 @@
 #
 # Run it from a terminal that has Accessibility and Screen & System Audio Recording permissions.
 # OBS and the capture service keep running after the agent stops; `capturectl stop` stops the latter.
-set -euo pipefail
-cd "$(dirname "$0")/.."
-CAPTURE=~/g/git.debedb/operationbi/capture/capturectl
-
+# The profile holds the model keys; it is loaded before strict mode, which its completion scripts do not survive.
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 source ~/.bash_profile >/dev/null 2>&1 || true
+set -euo pipefail
+cd "$REPO"
+CAPTURE=~/g/git.debedb/operationbi/capture/capturectl
 
 if ! pgrep -xq OBS; then
   echo "starting OBS (her camera)"
