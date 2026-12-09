@@ -101,12 +101,9 @@ converse: she speaks only the fixed introduction and banter lines in `evening/ta
     letter+flag pairs, an answer 1-200 characters.
   - At most 8 saves per form and 12 a minute; only to the form the server says is open and not blocked.
   - Kill switch: `EZ_SUBMIT=off` in `.env` stops every save within seconds; the agent keeps logging.
-- Standing rule for any game site: do not probe its weaknesses and do not publish them. Reading the
-  evening-zoom.club client suggests `/answer` trusts the team_id in the body and `/page-ldr` serves any page
-  key, `_answer` slides included; this is unverified and stays so. The agent never asks for a slide the
-  server has not pushed and never sends another team's id. If a weakness is raised at all, it goes to the
-  organizer privately first, worded as a hypothesis for them to check (the Sherlock Quiz post published
-  before telling the organizers; not again).
+- Standing rule for any game site: do not probe its weaknesses and do not publish them. If a weakness is
+  raised at all, it goes to the organizer privately first, worded as a hypothesis for them to check (the
+  Sherlock Quiz post published before telling the organizers; not again).
 - Only slides the server pushed are loaded; only the agent's own team_id is sent; no `/admin`, `/table`
   writes, site chat or login guesses.
 - Nothing is saved without a login, or with `--observe`.
