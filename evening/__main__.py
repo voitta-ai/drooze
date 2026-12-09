@@ -362,7 +362,12 @@ class Game:
         time.sleep(3)
         if args.banter:  # her speech is played into the microphone Zoom listens to; the toolbar may not be ready yet
             for attempt in range(3):
-                if zoom.set_audio_devices():
+                try:
+                    done = zoom.set_audio_devices()
+                except Exception as e:  # the menu redrew under us
+                    logging.warning("zoom: audio devices: %s", e)
+                    done = False
+                if done:
                     self.record("audio_devices_set", attempt=attempt + 1)
                     break
                 time.sleep(4)
