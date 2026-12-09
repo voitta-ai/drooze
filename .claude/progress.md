@@ -143,6 +143,38 @@ evening/play.sh game       # OBS, capture, agent; `evening/play.sh test` uses ZO
   decides. Answer questions about the guardrails when asked; do not raise the login unless he asks.
 - No code changes tonight: the 16:12 test run is the build we play with.
 
+## Game night notes (2026-12-08)
+
+She played the whole game as team «ИИ» from 16:58: every save accepted, no rule refusals, Аукцион bets
+all 100. Out-of-band reactions from the host and players were positive and amused. Full record:
+`games/2026-12-08-evening/events.jsonl` (answers with reasoning and confidence, saves, slides, what she
+heard and said); not committed.
+
+End-of-game banter, 19:19-19:31 Pacific, in the main room after the last form closed: 13 spoken lines, the
+first about 10 s after "Милена, скажи что-нибудь". What landed: her name and patronymic, the family story
+("Сергей Сыроежкин — мой отец"), "спросите дядю Электроника", a calm brush-off of a player's crude joke
+("Папа учил меня не обращать внимания на излишнюю экспрессию собеседников..."), and on whether she
+searched online: "вероятность использования сети Интернет составляет ровно ноль целых ноль десятых
+процента" (true: no search). What did not: almost every line is a "вероятность ... процентов" (one tic,
+overused); she answered remarks meant for others (a player asked if someone else was muted); asked "почему
+ты проиграла в разоблачении" and "какой был самый сложный вопрос", she dodged, because her rules forbid
+talking about the game's questions, a rule that should lift once the game is over.
+
+## Next time
+
+1. Разоблачение: a wrong answer costs points and closes the riddle, so the answering model must be told so
+   in the rules, and must see only the current riddle's clues. Tonight she answered riddles 2-4 on their
+   first clue with the previous riddle's answer (slides were cleared only on a block, and Разоблачение has
+   none between riddles): one right (+700), three wrong (-500 each).
+2. No search was a good guideline. Open question: how to square it with a human player's own wild
+   associations (the pandeomonium cycle), which a model without search does not have in the same way.
+3. A blog session drafts the write-up in our voice while we keep discussing here.
+4. Also seen tonight: answers from the previous slide when a new form opens (Преферанс 4); re-saving when
+   only the wording changes (uses up the 8 saves; Выбор 1 lost its last change); the save limit should be
+   per question for Выбор; silent in breakout rooms; a held reply said 74 s later over the host; one
+   prepared reply claimed she is human (never said); after the game she should be free to talk about the
+   questions. Issues filed: #1 (macOS transcription), #2 (team-room play).
+
 ## After the game
 
 - Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
