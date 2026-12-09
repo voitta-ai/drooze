@@ -129,19 +129,22 @@ class Talk:
             return json.loads(json.load(r)["choices"][0]["message"]["content"])
 
     def spoke_since(self, offset):
-        """True if something was said in the call after that ears offset."""
+        """True if someone said something in the call after that ears offset: at least 0.4 s of sound above
+        silence, so a click or a breath does not send near-silence to the listener, which then invents words."""
         import array
 
         from drooze.ears import SILENCE
 
         samples = array.array("h", self.ears.since(offset))
-        return bool(samples) and max(max(samples), -min(samples)) >= SILENCE
+        step = self.rate // 10  # 100 ms
+        loud = sum(1 for i in range(0, len(samples), step) if max(map(abs, samples[i:i + step]), default=0) >= SILENCE)
+        return loud >= 4
 
     def listen(self):
         last, last_at = self.ears.now(), time.time()
         while True:
             time.sleep(0.3)
-            if not self.spoke_since(last):
+            if not self.spoke_since(max(last, self.ears.now() - LISTEN_EVERY * self.rate * 2)):  # a bounded look back
                 continue
             # a remark ended (a short pause), or people have talked on for a while without one
             if not self.ears.quiet(PAUSE) and time.time() - last_at < LISTEN_EVERY:
