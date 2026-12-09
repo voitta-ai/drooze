@@ -136,6 +136,13 @@ $12.9 of OpenRouter credit was left on 2026-12-08.
 evening/play.sh game       # OBS, capture, agent; `evening/play.sh test` uses ZOOM_TEST_MEETING, never the game room
 ```
 
+## Game start (2026-12-08, slightly before 17:00 Pacific)
+
+- If `EZ_USER` / `EZ_PASSWORD` in `.env` are still blank when Gregory says we start for real, expect a
+  conversation with the host about whether to hand her a team login or let her only observe. The host
+  decides. Answer questions about the guardrails when asked; do not raise the login unless he asks.
+- No code changes tonight: the 16:12 test run is the build we play with.
+
 ## After the game
 
 - Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
