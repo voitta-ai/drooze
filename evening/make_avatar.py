@@ -4,6 +4,7 @@
     .venv/bin/python -m evening.make_avatar clip       # evening/avatar/clip.mp4, from the portrait
     .venv/bin/python -m evening.make_avatar loop       # evening/avatar/loop.mp4, played by OBS as the camera
     .venv/bin/python -m evening.make_avatar talk       # evening/avatar/talk.mp4: the same, talking, shown while she speaks
+    .venv/bin/python -m evening.make_avatar wave       # evening/avatar/wave.png: a still of her waving goodbye, from the portrait
     .venv/bin/python -m evening.make_avatar obs        # OBS profile and scenes "Syroezhkina" for them, remote control on
 
 The obs step needs OBS closed (it rewrites OBS's settings on exit) and OBS_WS_PASSWORD in .env: it turns on
@@ -40,6 +41,12 @@ MOTION = (
     "move. No speech, no hand gestures, nothing else changes. The last frame matches the first."
 )
 
+WAVE = (
+    "The same girl in the same place, same style, same clothes, same lighting and framing: she raises one hand "
+    "beside her face and waves goodbye to the camera with an open palm, smiling warmly, eyes to the lens, as at the "
+    "end of a video call. Nothing else changes. No text, no logos."
+)
+
 TALKING = (
     "She sits facing the camera like someone on a video call and talks calmly and politely to the people on the "
     "call: her lips and jaw move naturally as in ordinary speech, she blinks now and then, her head moves only a "
@@ -67,6 +74,23 @@ def portrait():
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-vf",
                     f"scale={SIZE[0]}:-2,crop={SIZE[0]}:{SIZE[1]}", os.path.join(HERE, "portrait.png")], check=True)
     print(os.path.join(HERE, "portrait.png"))
+
+
+def wave():
+    """A still of her waving goodbye, edited from the portrait so she stays the same girl."""
+    with open(os.path.join(HERE, "portrait-1536.png"), "rb") as f:
+        r = requests.post(f"{API}/images/edits", headers=key(), timeout=300,
+                          files={"image[]": ("portrait.png", f, "image/png")},
+                          data={"model": os.environ.get("AVATAR_IMAGE_MODEL", "gpt-image-2"), "prompt": WAVE,
+                                "size": "1536x1024", "n": 1})
+    if not r.ok:
+        sys.exit(f"images: HTTP {r.status_code}: {r.text[:500]}")
+    raw = os.path.join(HERE, "wave-1536.png")
+    with open(raw, "wb") as f:
+        f.write(base64.b64decode(r.json()["data"][0]["b64_json"]))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-vf",
+                    f"scale={SIZE[0]}:-2,crop={SIZE[0]}:{SIZE[1]}", os.path.join(HERE, "wave.png")], check=True)
+    print(os.path.join(HERE, "wave.png"))
 
 
 def clip(motion=MOTION, name="clip.mp4"):
@@ -153,4 +177,4 @@ def obs():
 
 if __name__ == "__main__":
     os.makedirs(HERE, exist_ok=True)
-    {"portrait": portrait, "clip": clip, "loop": loop, "talk": talk, "obs": obs}[sys.argv[1]]()
+    {"portrait": portrait, "clip": clip, "loop": loop, "talk": talk, "wave": wave, "obs": obs}[sys.argv[1]]()
