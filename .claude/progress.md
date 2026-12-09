@@ -57,3 +57,147 @@ one committed answer that reached the host.
 - `--think` was 45 s by design and 12 s in the game after its true/false round moved in seconds;
   it should follow the round format.
 - Zoom on the game Mac says an update is required.
+
+---
+
+# evening: «Вечерний Зум», Аскеров №163 (2026-12-08, 17:00 PT)
+
+## Task
+
+Play the game as a disclosed AI team in its own breakout room, saving answers through evening-zoom.club
+the way human teams do. The host (Michael) agreed to the experiment; he noted half the questions come from
+a question database, so the agent must not search: the answering model has no tools.
+
+## How the site works (read from its client JS)
+
+- socket.io at the site root, no auth. Emit `presence {role:"user", team_id, team_name}`. Event `game`
+  carries `{type: page|answer|timer|block|calc|answer_revealed|start_game|...}`; the server replays the
+  current state on connect.
+- `page`: `name` single (`id`, `page_key`) or multi (`id1..6`, `key1..6`); slide via POST `/page-ldr`
+  `{page, pageKey, pairImage:""}` (text) or `/img-ldr` (image). Keys ending `_answer` are announced answers.
+- `answer {name, round, entry}` opens a form; `block {block:true}` closes it. `/map` is the game config
+  (`calc.*` scoring, `config.SPLIT_MOMENT`, `config.EDIT`).
+- POST `/answer`: login `{name:"login", user, password}` -> `[#SUCCESS#, team_id, team_name, mustChange]`;
+  forms carry `team_id` and `save:1` (or `read:1` to read back):
+  text `{name:"entry", module, round, value, reveal_id, bet}`; Выбор `{name:choice1|choice2, module, round:0,
+  value: 5 x (letter + "1"/"0" double)}`, letters A-D or T/F; wager `{name:"wager", module:pref|auction|moment,
+  round, value, value2, value3}`; auction `{name:"auction", module, round, val1..val5}`. Moment entry `L`
+  takes A-D, `T` takes Правда/Неправда.
+
+## Persona
+
+Сыроежкина, a schoolgirl Электроник (Milena's voice). The host knows she is an AI and is told so privately;
+by Grisha's decision the other teams learn it at the end. She never says she is a person, and she does not
+converse: she speaks only the fixed introduction and banter lines in `evening/talk.py`.
+
+## Guardrails
+
+- The host's concern (Michael, 2026-12-08): the agent must not break the site or interfere with the game,
+  e.g. through Аукцион bids. Enforced in code, not only here:
+  - `Site.post` sends only login and the team's own forms (`entry`, `choice1/2`, `wager`, `auction`,
+    `pair_set`) and only with the team_id the login returned; anything else raises before it is sent.
+  - `Game.out_of_rules` checks every save: Преферанс order 4-7, Аукцион bid a multiple of 100 from 100 to
+    `--auction-cap` (500), Момент stake not negative, Биржа bet one of 100/300/500/700/1000, Выбор five
+    letter+flag pairs, an answer 1-200 characters.
+  - At most 8 saves per form and 12 a minute; only to the form the server says is open and not blocked.
+  - Kill switch: `EZ_SUBMIT=off` in `.env` stops every save within seconds; the agent keeps logging.
+- Standing rule for any game site: do not probe its weaknesses and do not publish them. Reading the
+  evening-zoom.club client suggests `/answer` trusts the team_id in the body and `/page-ldr` serves any page
+  key, `_answer` slides included; this is unverified and stays so. The agent never asks for a slide the
+  server has not pushed and never sends another team's id. If a weakness is raised at all, it goes to the
+  organizer privately first, worded as a hypothesis for them to check (the Sherlock Quiz post published
+  before telling the organizers; not again).
+- Only slides the server pushed are loaded; only the agent's own team_id is sent; no `/admin`, `/table`
+  writes, site chat or login guesses.
+- Nothing is saved without a login, or with `--observe`.
+- Zoom values and the team login live in `.env` only.
+
+## Done when
+
+Every form of the game has a `commit` in `games/2026-12-08-evening/events.jsonl` with the read-back
+matching, and no `commit_failed`.
+
+## Verification
+
+- `events.jsonl`: `commit` per form, `held` equal to what was sent; `slide` events with `_answer` keys give
+  the announced answers for scoring afterwards.
+- A browser tab logged in as the same team shows the saved answers.
+
+## Models
+
+Answers: waterfall claude (Opus via `claude -p`, subscription) -> openrouter (Opus) -> codex (subscription)
+-> gemini (`GEMINI_API_KEY` is out of prepaid credit; the rung uses `GEMINI_API_KEY_VOITTA`). All three
+working rungs read an image slide correctly (4 s, 3 s, 13 s). Listening: OpenRouter `LISTEN_MODEL`; about
+$12.9 of OpenRouter credit was left on 2026-12-08.
+
+## Start (game Mac)
+
+```
+evening/play.sh game       # OBS, capture, agent; `evening/play.sh test` uses ZOOM_TEST_MEETING, never the game room
+```
+
+## Game start (2026-12-08, slightly before 17:00 Pacific)
+
+- If `EZ_USER` / `EZ_PASSWORD` in `.env` are still blank when Gregory says we start for real, expect a
+  conversation with the host about whether to hand her a team login or let her only observe. The host
+  decides. Answer questions about the guardrails when asked; do not raise the login unless he asks.
+- No code changes tonight: the 16:12 test run is the build we play with.
+
+## Game night notes (2026-12-08)
+
+She played the whole game as team «ИИ» from 16:58: every save accepted, no rule refusals, Аукцион bets
+all 100. Out-of-band reactions from the host and players were positive and amused. Full record:
+`games/2026-12-08-evening/events.jsonl` (answers with reasoning and confidence, saves, slides, what she
+heard and said); not committed.
+
+End-of-game banter, 19:19-19:31 Pacific, in the main room after the last form closed: 13 spoken lines, the
+first about 10 s after "Милена, скажи что-нибудь". What landed: her name and patronymic, the family story
+("Сергей Сыроежкин — мой отец"), "спросите дядю Электроника", a calm brush-off of a player's crude joke
+("Папа учил меня не обращать внимания на излишнюю экспрессию собеседников..."), and on whether she
+searched online: "вероятность использования сети Интернет составляет ровно ноль целых ноль десятых
+процента" (true: no search). What did not: almost every line is a "вероятность ... процентов" (one tic,
+overused); she answered remarks meant for others (a player asked if someone else was muted); asked "почему
+ты проиграла в разоблачении" and "какой был самый сложный вопрос", she dodged, because her rules forbid
+talking about the game's questions, a rule that should lift once the game is over.
+
+## Next time
+
+1. Разоблачение: a wrong answer costs points and closes the riddle, so the answering model must be told so
+   in the rules, and must see only the current riddle's clues. Tonight she answered riddles 2-4 on their
+   first clue with the previous riddle's answer (slides were cleared only on a block, and Разоблачение has
+   none between riddles): one right (+700), three wrong (-500 each).
+2. No search was a good guideline. Open question: how to square it with a human player's own wild
+   associations (the pandeomonium cycle), which a model without search does not have in the same way.
+3. A blog session drafts the write-up in our voice while we keep discussing here.
+4. Also seen tonight: answers from the previous slide when a new form opens (Преферанс 4); re-saving when
+   only the wording changes (uses up the 8 saves; Выбор 1 lost its last change); the save limit should be
+   per question for Выбор; silent in breakout rooms; a held reply said 74 s later over the host; one
+   prepared reply claimed she is human (never said); after the game she should be free to talk about the
+   questions. Issues filed: #1 (macOS transcription), #2 (team-room play).
+
+## Next session: priority
+
+The evening agent comes first, in its more receptive playground («Вечерний Зум»): #3 Разоблачение, #20 round
+rules in the prompt (from https://bezdurakovclub.ru/faq), #8/#9 stale slides and re-saves, #4 Jev for Выбор,
+#19/#11/#12 voice and talking. The refactor that merges with the earlier operationbi Zoom-game attempt (#18)
+comes after, to see whether we want it. Repo is public (GPL-3.0 on evening). Merge evening into master and tag
+`evening-2026-12-08` once the blog post (WP 1598) is published.
+
+## After the game
+
+- Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
+  into this repo, so drooze and evening need nothing outside it.
+- Open the PR from the `evening` branch.
+- Disclose to Michael (the host): on 2026-12-08, about 14:08-14:21 Pacific, while we were debugging the
+  Zoom join before the game, the agent joined the game's meeting by mistake (`--test` was accepted but
+  ignored; fixed in b295601). Its listener heard and logged one question read aloud there. The entry was
+  deleted from the logs, was never sent to the answering model for a form, and its text is not kept here.
+
+## State before the game
+
+Built and smoke-tested against the live site in `--observe` (connect, replayed state) and the model with
+synthetic slides. Пары and Биржа added: pairs read `{name:"pair_set", pairs_text:""}` -> rows `{pair1, letter, pair2, answer}`,
+save `pairs_text` as one letter per row; Биржа sends `bet` from 100/300/500/700/1000, each once per round
+(read back `[ok, answer, bet, used...]`). The Биржа scoring is not in the FAQ; the bet follows confidence.
+Pairs matching checked with synthetic lists. Never tested: a real slide load, a real save, the wager,
+auction, pairs and exchange shapes.
