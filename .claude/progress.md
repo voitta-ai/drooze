@@ -175,6 +175,14 @@ talking about the game's questions, a rule that should lift once the game is ove
    prepared reply claimed she is human (never said); after the game she should be free to talk about the
    questions. Issues filed: #1 (macOS transcription), #2 (team-room play).
 
+## Next session: priority
+
+The evening agent comes first, in its more receptive playground («Вечерний Зум»): #3 Разоблачение, #20 round
+rules in the prompt (from https://bezdurakovclub.ru/faq), #8/#9 stale slides and re-saves, #4 Jev for Выбор,
+#19/#11/#12 voice and talking. The refactor that merges with the earlier operationbi Zoom-game attempt (#18)
+comes after, to see whether we want it. Repo is public (GPL-3.0 on evening). Merge evening into master and tag
+`evening-2026-12-08` once the blog post (WP 1598) is published.
+
 ## After the game
 
 - Move operationbi's capture service (`capture/`, `capturectl`, `sysaudio.swift`) from debedb/operationbi
