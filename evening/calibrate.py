@@ -3,7 +3,7 @@
     .venv/bin/python -m evening.calibrate games/2026-12-08-evening
 
 Reads <game>/events.jsonl (for each form, the answer behind its last successful save, with its
-confidence: what the site held, not later re-fills or answers that came too late) and grades it against
+confidence: what the site held, or with --observe would have, not later re-fills or late answers) and grades it against
 <game>/key.json, filled in by hand. The answer slides the site pushed (keys ending _answer) and the
 answers the host announced aloud, as the listener heard them, are printed as hints for filling it in, not
 used to grade: «Пишущая машинка» against «о печатных машинках» takes a person. Keyed by form, as in the log:
@@ -52,7 +52,7 @@ def main(game):
             e = json.loads(line)
             if e["event"] == "answer":
                 latest[e["form"]] = e
-            elif e["event"] == "commit" and e["form"] in latest:
+            elif e["event"] in ("commit", "would_save") and e["form"] in latest:  # would_save: with --observe
                 answers[e["form"]] = latest[e["form"]]  # a save follows the answer it carries
             elif e["event"] == "heard" and (e.get("announced") or "").strip():
                 hints.append(f"host at {e['at'][11:16]}: {e['announced'].strip()}")

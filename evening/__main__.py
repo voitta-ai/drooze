@@ -80,7 +80,7 @@ class Game:
                 e = json.loads(line)
                 if e["event"] == "answer":
                     latest[e["form"]] = e
-                elif e["event"] == "commit":
+                elif e["event"] in ("commit", "would_save"):  # would_save: what --observe would have saved
                     body = e["body"]
                     vals = [body[k] for k in ("val1", "val2", "val3", "val4", "val5") if body.get(k)]
                     saved[e["form"]] = body.get("value") or body.get("pairs_text") or "; ".join(vals) or body
