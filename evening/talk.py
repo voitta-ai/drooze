@@ -211,7 +211,9 @@ class Talk:
         if self.reply and (time.time() - self.cued >= FRESH or self.cued < closed_at):
             game.record("speak", text=self.reply, outcome="stale")  # too old, or held through a form: let it go
             self.reply = ""
-        if self.zoom_where != "main" or form_open or time.time() - closed_at < AFTER_FORM or not self.ears.quiet(PAUSE):
+        # the main room; a breakout room only once the game is over (team-room play during a game is #2)
+        room_ok = self.zoom_where == "main" or (self.zoom_where == "room" and game.over is not None)
+        if not room_ok or form_open or time.time() - closed_at < AFTER_FORM or not self.ears.quiet(PAUSE):
             return False
         if self.lines == 0:  # her hello on joining needs no cue
             return True
