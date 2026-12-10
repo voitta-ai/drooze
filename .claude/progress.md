@@ -201,7 +201,7 @@ auction, pairs and exchange shapes.
 
 ## Round of 2026-12-09: merged, to test together
 
-PRs #26-#32 (issues #21, #15, #19, #8, #10, plus her world canon and memory). In the test room
+PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her world canon and memory). In the test room
 (`evening/play.sh test --observe`), check:
 
 - #19: 15+ spoken lines: at most a third name a probability, none back to back, other devices show up.
@@ -214,3 +214,14 @@ PRs #26-#32 (issues #21, #15, #19, #8, #10, plus her world canon and memory). In
   contradicted later. Weak spot: the Flash-Lite listener may miss some. Copying good lines into
   `world.md` is a manual, reviewed step.
 - Asked whether she is an AI, she still dodges with a joke (#15, decided).
+- #11: she answers only when named, or when answered back within 20 s of her last line; a remark to someone
+  else gets nothing. "Ты человек?" gets a dodge; a reply claiming to be human is replaced by the fixed
+  DODGE line (`speak` outcome `claimed_human`).
+- #12: after the trophy page (`game_over` event), asked "почему ты проиграла в разоблачении", she gives the
+  real reason in character, with no mention of programs or models.
+- #13: after the game she answers in a breakout room.
+- #20 / #3: answers' reasons mention the round's rules (Разоблачение: one attempt per riddle, per-clue points);
+  re-transcribed host remarks collapse into one.
+- #42: a Разоблачение answer can change within its clue and is final once the next clue opens.
+- #9: rewordings are not re-saved; Выбор and Аукцион count saves per question.
+- Open: #37 (names: only people actually in the call).
