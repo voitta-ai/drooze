@@ -58,6 +58,8 @@ class Game:
         self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
+        self.played = False  # a form has been open for answers: the game has begun
+        self.recorder = None  # with --record: video of the talk before and after the game
         self.over = None  # once the game has ended: a summary of its forms, for talking about it
         self.closed_at = 0  # when the last form closed (blocked, or no form)
         self.saved = {}  # form key -> the value last saved for it
@@ -134,6 +136,8 @@ class Game:
         elif kind == "block":
             with self.lock:
                 was, self.blocked = self.blocked, bool(msg.get("block"))
+                if not self.blocked and self.form:
+                    self.played = True
                 if self.blocked and not was:
                     self.closed_at = time.time()
                     self.slides = []  # what is shown after a form closes belongs to the next one
@@ -462,6 +466,12 @@ class Game:
                     where = now
                     if self.talk:
                         self.talk.zoom_where = now
+                if self.recorder:  # before the first form opens, and after the game: not the game itself
+                    want = now in ("main", "room") and (not self.played or self.over is not None)
+                    if want and not self.recorder.proc:
+                        self.record("recording", file=self.recorder.start("after" if self.played else "before"))
+                    elif not want and self.recorder.proc:
+                        self.record("recording_stopped", file=self.recorder.stop())
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
                     tries += 1
                     intro = CHAT_INTRO
@@ -485,6 +495,8 @@ def main():
                    help="use the test meeting (ZOOM_TEST_HOST, ZOOM_TEST_MEETING, ZOOM_TEST_PASSCODE), never the game's")
     p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
+    p.add_argument("--record", action="store_true",
+                   help="video of the Zoom window and call sound before the first form and after the game (ask the host first)")
     p.add_argument("--team-name", help="with --chat-intro, ask the host to give her team this name (one game's request)")
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
@@ -518,6 +530,13 @@ def main():
     logging.basicConfig(format="%(asctime)s %(message)s", level=logging.INFO,
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(day, "evening.log"))])
     game = Game(args, day)
+    if args.record:
+        import atexit
+
+        from .record import Recorder
+
+        game.recorder = Recorder(day, args.capture)
+        atexit.register(game.recorder.stop)
     if args.listen:
         from .talk import Talk
 
