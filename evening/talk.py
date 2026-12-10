@@ -32,6 +32,12 @@ LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 10  # while people talk on without a pause
 PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a fixed beat
 FRESH = 15  # seconds a reply stays worth saying; after that the moment has passed
+FOLLOW_UP = 20  # seconds after her last line in which an answer to it counts as speaking to her, without her name
+# A reply must never claim she is a person; one that does is replaced by DODGE before it is said.
+HUMAN = re.compile(r"\bя\s+(?:же\s+|ведь\s+|тоже\s+)?(?:живой\s+|живая\s+|настоящий\s+|настоящая\s+|обычный\s+|обычная\s+)?"
+                   r"человек|\bя\s+(?:же\s+|ведь\s+)?не\s+(?:робот|бот|ии|программа|машина|нейросеть|компьютер)|"
+                   r"\bя\s+(?:же\s+|ведь\s+)?(?:живая|живой)\b", re.IGNORECASE)
+DODGE = "Вопрос философский. Папа в таких случаях советует спросить дядю Электроника."
 AFTER_FORM = 10  # seconds she keeps quiet after a form closes: the host is usually talking then
 
 # Only the host is told she is an AI, and may announce her team; she dodges the question. No line says she is a person.
@@ -42,7 +48,8 @@ DELAY_NOTE = "У меня небольшая задержка со связью,
 PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 
 HEAR_PROMPT = prompt.load(__file__, "hear").replace("{world}", prompt.load(__file__, "world").strip())  # her fixed canon
-HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
+HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"},
+                               "by_name": {"type": "boolean"}, "follow_up": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
                                "reply": brain.STR, "new_facts": brain.STR})
 MEMORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games", "world.md")
@@ -177,6 +184,8 @@ class Talk:
                 if name and name not in self.names:
                     self.names = (self.names + [name])[-20:]
             # what was heard before she last spoke is already answered
+            # spoken to: by name, or answered back soon after she spoke
+            got["addressed"] = got["by_name"] or (got["follow_up"] and self.spoken and time.time() - self.spoken < FOLLOW_UP)
             if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
                 self.reply, self.reply_facts, self.cued = got["reply"].strip(), got["new_facts"].strip(), time.time()
             if said or got["addressed"] or got["said_to_her"]:
@@ -232,6 +241,9 @@ class Talk:
                 line = SPOKEN_INTRO
             else:
                 reply = self.reply
+                if HUMAN.search(reply):
+                    self.game.record("speak", text=reply, outcome="claimed_human")
+                    reply = DODGE
                 line = reply + (" " + DELAY_NOTE if self.replies == 0 else "")
             self.spoken = time.time()
             outcome = self.speak(line)
