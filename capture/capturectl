@@ -1,0 +1,94 @@
+#!/bin/bash
+# Run capture.py as an on-demand launchd job, restarted whenever it exits.
+#
+#   capturectl start [capture.py args...]
+#   capturectl stop
+#   capturectl status
+#
+# A launchd job is used rather than nohup/setsid because force-quitting a
+# terminal app kills every process the app spawned, however detached. The job
+# plist is written next to this script, not to ~/Library/LaunchAgents, so it
+# is never started at login. Output goes to capture.log next to this script.
+
+set -u
+DIR="$(cd "$(dirname "$0")" && pwd)"
+LABEL="com.voitta.drooze.capture"
+DOMAIN="gui/$(id -u)"
+PLIST="$DIR/capture.plist"
+LOG="$DIR/capture.log"
+PYTHON="$(command -v python3)"
+# macOS attributes Screen Recording to the program launchd starts. The
+# bin/python3 launcher is an unbundled binary with its own TCC identity, so the
+# job runs the framework's Python.app directly; granting "Python" then works.
+JOB_PYTHON="$("$PYTHON" -c 'import os, sys
+p = os.path.join(sys.prefix, "Resources/Python.app/Contents/MacOS/Python")
+print(p if os.path.exists(p) else sys.executable)')"
+
+job_pid() {
+  launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '$1 == "pid" && $2 == "=" {print $3; exit}'
+}
+
+case "${1:-}" in
+  start)
+    shift
+    if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+      echo "already running (pid $(job_pid))"
+      exit 1
+    fi
+    # Fail fast on bad arguments or a busy port instead of looping on them.
+    url=$("$PYTHON" "$DIR/capture.py" --check "$@") || exit 1
+    # /audio needs sysaudio, built from sysaudio.swift with the Xcode Command Line Tools.
+    if [ ! "$DIR/sysaudio" -nt "$DIR/sysaudio.swift" ]; then
+      swiftc -O -o "$DIR/sysaudio" "$DIR/sysaudio.swift" ||
+        echo "warning: could not build sysaudio (xcode-select --install installs the tools)"
+    fi
+    # plistlib is avoided: it needs pyexpat, which is broken in some Homebrew
+    # Pythons. json + plutil produce the same plist.
+    "$PYTHON" - "$LABEL" "$DIR" "$LOG" "$JOB_PYTHON" "$DIR/capture.py" "$@" <<'EOF' |
+import json, sys
+label, wd, log, *argv = sys.argv[1:]
+print(json.dumps({
+    "Label": label,
+    "ProgramArguments": argv,
+    "WorkingDirectory": wd,
+    "StandardOutPath": log,
+    "StandardErrorPath": log,
+    "RunAtLoad": True,
+    "KeepAlive": True,
+    "ThrottleInterval": 2,
+}))
+EOF
+      plutil -convert xml1 -o "$PLIST" - || exit 1
+    launchctl bootstrap "$DOMAIN" "$PLIST" || exit 1
+    sleep 0.5
+    echo "started (pid $(job_pid)), log: $LOG"
+    echo "$url"
+    ;;
+  stop)
+    if launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null; then
+      echo "stopped"
+    else
+      echo "not running"
+    fi
+    rm -f "$PLIST"
+    ;;
+  status)
+    pid=$(job_pid)
+    if [ -n "$pid" ]; then
+      echo "running (pid $pid)"
+      # The log is appended across runs; the last banner is the current one.
+      url=$(grep -o 'http://[^ ]*' "$LOG" 2>/dev/null | tail -1)
+      [ -n "$url" ] && echo "$url"
+    elif launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+      echo "loaded but not running (restarting or failing, see $LOG)"
+      exit 1
+    else
+      echo "not running"
+      exit 1
+    fi
+    ;;
+  *)
+    echo "usage: $0 {start [capture.py args...]|stop|status}"
+    exit 2
+    ;;
+esac

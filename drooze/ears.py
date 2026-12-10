@@ -1,4 +1,4 @@
-"""Hear and see the call through operationbi's capture service (system audio and the screen, over HTTP)."""
+"""Hear and see the call through the capture service in capture/ (system audio and the screen, over HTTP)."""
 
 import array
 import logging

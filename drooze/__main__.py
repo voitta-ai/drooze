@@ -3,7 +3,7 @@
 It joins the meeting in the Zoom desktop client, says who it is and asks the host how to submit answers,
 then hears each question, keeps one state per question and commits one answer when the minute is up.
 
-Needs operationbi's capture service running on this Mac (capture/capturectl start --host 127.0.0.1) for
+Needs the capture service (capture/) running on this Mac (capture/capturectl start --host 127.0.0.1) for
 the call's sound and the screen, and LISTEN_ and ANSWER_ model settings in .env (see .env.example).
 """
 
@@ -200,7 +200,7 @@ def main():
     p.add_argument("--meeting", help="meeting ID to join; without it, the meeting the client is already in is used")
     p.add_argument("--passcode", default=os.environ.get("ZOOM_PASSCODE"), help="default: ZOOM_PASSCODE")
     p.add_argument("--name", default="Др. Уз", help="display name (default: %(default)s)")
-    p.add_argument("--capture", default="http://127.0.0.1:8765", help="operationbi capture service (default: %(default)s)")
+    p.add_argument("--capture", default="http://127.0.0.1:8765", help="capture service, capture/ (default: %(default)s)")
     p.add_argument("--sink", default="auto", choices=["auto", "log", "speak", "chat_to_host", "chat_to_everyone"],
                    help="where answers go; auto takes it from the host's reply, and logs only if that is unclear")
     p.add_argument("--think", type=float, default=45, help="seconds after a question is read before its answer is committed")

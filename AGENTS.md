@@ -39,7 +39,7 @@ behaviour.
 ## Running
 
 - Needs a Mac left alone while it plays (clicks and typing go to the front app), Zoom signed out, and
-  memory to spare. The capture service still comes from debedb/operationbi (see the README).
+  memory to spare. The capture service (`capture/`) gives her the call's sound (see the README).
 - `evening/play.sh test --observe` before `evening/play.sh game`.
 
 ## Code

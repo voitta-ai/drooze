@@ -9,8 +9,9 @@ each question, keeps one state per question, and commits one answer when the thi
 
 - macOS with the Zoom desktop client, signed out, and `cliclick` (`brew install cliclick`).
 - `BlackHole 2ch`: speech is played into it and Zoom uses it as the microphone.
-- [operationbi](https://github.com/debedb/operationbi)'s capture service for the call's sound and the
-  screen: `capture/capturectl start --host 127.0.0.1`.
+- The capture service in `capture/` for the call's sound and the screen, on this Mac only:
+  `capture/capturectl start` (`evening/play.sh` starts it). Building its `sysaudio` helper needs the Xcode
+  Command Line Tools.
 - Accessibility and Screen & System Audio Recording permissions for the terminal that starts it.
 - The Mac left alone while it plays: clicks and typed text go to whichever app is in front.
 
