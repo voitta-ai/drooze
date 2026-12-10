@@ -94,6 +94,7 @@ host hands them out. Until then, and always with `--observe`, answers are only l
 | `--chat-intro` | introduce her to the host by private Zoom chat |
 | `--team-name NAME` | with `--chat-intro`, ask the host to name her team so (one game's request) |
 | `--banter` | her hello on joining, then replies when spoken to (implies `--listen`, `--zoom`) |
+| `--transcribe` | transcribe the call on this Mac (macOS 26, `capture/transcribe.swift`) and send the listener text instead of sound; needs Command Line Tools for Xcode 26 to build. Sound is still sent when there is no text yet. |
 | `--record` | video of the Zoom window and call sound before the first form and after the game; ask the host first |
 | `--camera` | turn her camera (OBS) on in Zoom |
 | `--double-at`, `--pref-order`, `--auction-bid`, `--auction-cap`, `--reveal-at`, `--stake-from` | wager policy (see `--help`) |

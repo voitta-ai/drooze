@@ -17,6 +17,7 @@ class Ears:
         self.sound = bytearray()
         self.lock = threading.Lock()
         self.total = 0  # bytes heard since the start, so a moment can be named by its offset
+        self.taps = []  # callables given every chunk as it is heard, with its offset (evening's on-device transcription)
         threading.Thread(target=self._hear, daemon=True).start()
 
     def _hear(self):
@@ -26,9 +27,12 @@ class Ears:
                     while chunk := r.read(6400):
                         chunk = chunk[:len(chunk) // 2 * 2]  # whole samples
                         with self.lock:
+                            offset = self.total
                             self.sound.extend(chunk)
                             self.total += len(chunk)
                             del self.sound[:max(0, len(self.sound) - KEEP * RATE * 2)]
+                        for tap in self.taps:
+                            tap(chunk, offset)
             except OSError as e:
                 logging.warning("hearing %s: %s", self.base, e)
             time.sleep(1)

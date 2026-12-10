@@ -229,6 +229,8 @@ PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her
 - #17: stop operationbi's capture service once (`~/g/git.debedb/operationbi/capture/capturectl stop`) so
   play.sh starts the in-repo `capture/`.
 - #54: after the game, `calibrate` prints the answers the host announced aloud (`heard.announced`).
+- #1 `--transcribe`: ask her name, patronymic and «Ты робот?» with and without the flag; compare the delay from
+  the end of the remark to her reply, and `heard` events' `_path` (text/audio) and `_seconds`.
 
 Later in the round: #50 README rewrite, #53/#55 calibrate grades what was saved (or would have been, with
 --observe), #18 replay (`python -m evening.replay games/<date>-evening --from HH:MM --to HH:MM`) and the

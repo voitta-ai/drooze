@@ -508,6 +508,8 @@ def parser():
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
     p.add_argument("--listen", action="store_true", help="hear the call (the capture service in capture/) for what the host says aloud")
+    p.add_argument("--transcribe", action="store_true",
+                   help="with --listen: transcribe the call on this Mac (macOS 26) and send the listener text, not sound")
     p.add_argument("--banter", action="store_true", help="speak the introduction and banter while people wait (implies --listen and --zoom)")
     p.add_argument("--banter-every", type=int, default=5,
                    help="seconds between her replies at least; she speaks only when spoken to (default: %(default)s)")
@@ -551,7 +553,7 @@ def main():
     if args.listen:
         from .talk import Talk
 
-        game.talk = Talk(game, args.capture, args.banter_every)
+        game.talk = Talk(game, args.capture, args.banter_every, args.transcribe)
         threading.Thread(target=game.talk.listen, daemon=True).start()
         if args.banter:
             threading.Thread(target=game.talk.talk, daemon=True).start()
