@@ -57,6 +57,7 @@ class Game:
         self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
+        self.closed_at = 0  # when the last form closed (blocked, or no form)
         self.saved = {}  # form key -> the value last saved for it
         self.login_tried = None
         self.submit = True  # EZ_SUBMIT=off in .env stops every save at once, without stopping the agent
@@ -93,6 +94,8 @@ class Game:
             name = msg.get("name")
             with self.lock:
                 if not name or name == "none" or msg.get("reset"):
+                    if self.form:
+                        self.closed_at = time.time()
                     self.form = None
                 else:
                     key = f"{name}:{msg.get('entry', '')}:{msg.get('round', '')}"
@@ -107,6 +110,7 @@ class Game:
             with self.lock:
                 was, self.blocked = self.blocked, bool(msg.get("block"))
                 if self.blocked and not was:
+                    self.closed_at = time.time()
                     self.slides = []  # what is shown after a form closes belongs to the next one
             self.record("block", block=self.blocked)
             if not self.blocked:

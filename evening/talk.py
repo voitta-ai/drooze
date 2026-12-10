@@ -8,7 +8,7 @@ to talk.
 Talking: once on joining, a short hello, unasked. After that only when someone in the call speaks to her:
 the listener writes her reply in the same call that hears the audio (in character, by name if the person
 introduced themselves, never about the current question or anything only the site shows), and she says it
-once the call is quiet and no form is open. Her first reply adds that her connection lags a little. Only the host is
+once the call is quiet and no form is open (within FRESH seconds of being spoken to, never with a reply held through a form, and not in the first AFTER_FORM seconds after a form closes). Her first reply adds that her connection lags a little. Only the host is
 told she is an AI (privately, by chat); the host may announce her team to the others. She dodges the question herself.
 """
 
@@ -31,6 +31,8 @@ TALK_SCENE = "Сыроежкина говорит"
 LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 10  # while people talk on without a pause
 PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a fixed beat
+FRESH = 15  # seconds a reply stays worth saying; after that the moment has passed
+AFTER_FORM = 10  # seconds she keeps quiet after a form closes: the host is usually talking then
 
 # Only the host is told she is an AI, and may announce her team; she dodges the question. No line says she is a person.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
@@ -170,12 +172,15 @@ class Talk:
         game = self.game
         with game.lock:
             form_open = game.form is not None and not game.blocked
-        if self.zoom_where != "main" or form_open or not self.ears.quiet(PAUSE):
+            closed_at = game.closed_at
+        if self.reply and (time.time() - self.cued >= FRESH or self.cued < closed_at):
+            game.record("speak", text=self.reply, outcome="stale")  # too old, or held through a form: let it go
+            self.reply = ""
+        if self.zoom_where != "main" or form_open or time.time() - closed_at < AFTER_FORM or not self.ears.quiet(PAUSE):
             return False
         if self.lines == 0:  # her hello on joining needs no cue
             return True
-        return (self.reply and self.cued > self.spoken and time.time() - self.cued < 60
-                and time.time() - self.spoken >= self.banter_every)
+        return self.reply and self.cued > self.spoken and time.time() - self.spoken >= self.banter_every
 
     def speak(self, line):
         """Unmute, say the line into Zoom's microphone, mute again. 'muted' if Zoom keeps her muted."""
