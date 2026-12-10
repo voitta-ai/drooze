@@ -65,7 +65,7 @@ class Game:
         self.saves = {}  # form key -> how many times it was saved
         self.save_times = []
         self.talk = None  # ears and voice in the call, with --listen
-        self.revealed = set()  # riddles of Разоблачение already answered
+        self.revealed = {}  # Разоблачение riddle -> the form (clue) its answer was saved at
 
     def summary(self):
         """The game as she played it, from today's log: per form, her last answer, its reason and confidence,
@@ -246,8 +246,8 @@ class Game:
                 need = {"L": "letter", "T": "true_false"}.get(entry, "open")
                 rules += {"letter": " Ответ — выбор из вариантов A–D.", "true_false": " Ответ — правда или неправда."}.get(need, " Ответ открытый.")
             reveal_id = int(entry) if name == "reveal" and str(entry).isdigit() else 0
-            if name == "reveal" and rnd in self.revealed:
-                return  # one attempt per riddle: never saved again
+            if name == "reveal" and self.revealed.get(rnd, form["key"]) != form["key"]:
+                return  # one attempt per riddle: changeable while its clue is open, final once the next clue comes
             got = brain.fill(self.model, rules, need, slides)
             answer = got["answer"].strip()
             self.record("answer", form=form["key"], **got)
@@ -258,7 +258,7 @@ class Game:
             bet = self.exchange_bet(rnd, got["confidence"]) if name == "exchange" else None
             if self.save(form, {"name": "entry", "module": module, "round": rnd, "value": answer,
                                 "reveal_id": reveal_id, "bet": bet}) and name == "reveal":
-                self.revealed.add(rnd)
+                self.revealed[rnd] = form["key"]
             return
         self.record("form_unsupported", form=form["key"])
 
