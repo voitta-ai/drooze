@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import re
 import subprocess
 import threading
 import time
@@ -40,7 +41,7 @@ TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "geni
               "sprint_final_tab", "sprint_mini_tab"}
 KEEP_SLIDES = 15  # the most slides the model is shown at once
 WITH_FORM = 5  # seconds: a slide pushed this shortly before a form opens belongs to that form's question
-SAVES_PER_FORM = 8  # a form re-saved more often than this is left as it is
+SAVES_PER_FORM = 8  # a question re-saved more often than this is left as it is (per question in multi-question forms)
 SAVES_PER_MINUTE = 12  # across all forms
 
 
@@ -62,7 +63,7 @@ class Game:
         self.saved = {}  # form key -> the value last saved for it
         self.login_tried = None
         self.submit = True  # EZ_SUBMIT=off in .env stops every save at once, without stopping the agent
-        self.saves = {}  # form key -> how many times it was saved
+        self.saves = {}  # (form key, question index) -> how many times that question was saved
         self.save_times = []
         self.talk = None  # ears and voice in the call, with --listen
         self.revealed = {}  # Разоблачение riddle -> the form (clue) its answer was saved at
@@ -221,12 +222,12 @@ class Game:
         if name == "wager":
             return self.wager(form, entry, rnd, slides)
         if name in ("choice1", "choice2"):
-            got = brain.fill(self.model, brain.RULES[name], name, slides)
+            got = brain.fill(self.model, brain.RULES[name], name, slides, self.saved_text(form))
             value = "".join(i["answer"] + ("1" if i["confidence"] >= self.args.double_at else "0") for i in got["items"])
             self.record("answer", form=form["key"], value=value, items=got["items"], reason=got["reason"])
             return self.save(form, {"name": name, "module": name, "round": 0, "value": value})
         if name == "auction":
-            got = brain.fill(self.model, brain.RULES["auction"], "auction", slides)
+            got = brain.fill(self.model, brain.RULES["auction"], "auction", slides, self.saved_text(form))
             values = [i["answer"].strip() for i in got["items"]]
             self.record("answer", form=form["key"], items=got["items"], reason=got["reason"])
             if not any(values):
@@ -248,7 +249,7 @@ class Game:
             reveal_id = int(entry) if name == "reveal" and str(entry).isdigit() else 0
             if name == "reveal" and self.revealed.get(rnd, form["key"]) != form["key"]:
                 return  # one attempt per riddle: changeable while its clue is open, final once the next clue comes
-            got = brain.fill(self.model, rules, need, slides)
+            got = brain.fill(self.model, rules, need, slides, self.saved_text(form))
             answer = got["answer"].strip()
             self.record("answer", form=form["key"], **got)
             if not answer:
@@ -319,10 +320,37 @@ class Game:
             return self.record("form_unsupported", form=form["key"])
         self.save(form, {"name": "wager", "module": entry, "round": rnd, "value": value, "value2": value2, "value3": value3})
 
+    def saved_text(self, form):
+        """What is saved in this form so far, as the answering model should see it; None if nothing."""
+        held = self.saved.get(form["key"])
+        if not held:
+            return None
+        if "val1" in held:
+            return "; ".join(f"{n}: {held.get(f'val{n}') or '—'}" for n in range(1, 6))
+        return str(held.get("value", ""))
+
+    @staticmethod
+    def parts(value):
+        """A saved value as its questions, normalised: Выбор's five letter+double pairs, Аукцион's five answers,
+        or one answer. Case, ё, punctuation and spacing do not count as a change."""
+        def norm(v):
+            return " ".join(re.sub(r"[^\w\s]", " ", str(v).lower().replace("ё", "е")).split())
+        if "val1" in value:
+            return [norm(value.get(f"val{n}", "")) for n in range(1, 6)]
+        v = value.get("value", value.get("pairs_text", ""))
+        if isinstance(v, str) and len(v) == 10 and re.fullmatch(r"([A-DTF][01]){5}", v):
+            return [v[i:i + 2] for i in range(0, 10, 2)]
+        rest = {k: x for k, x in value.items() if k not in ("value", "pairs_text")}
+        return [norm(v) + " " + norm(sorted(rest.items()))]
+
     def save(self, form, body):
         value = {k: v for k, v in body.items() if k not in ("name", "module", "round")}
-        if self.saved.get(form["key"]) == value:
-            return
+        old = self.saved.get(form["key"])
+        new_parts = self.parts(value)
+        old_parts = self.parts(old) if old else [None] * len(new_parts)
+        changed = [i for i, (a, b) in enumerate(zip(new_parts, old_parts)) if a != b]
+        if old and not changed:
+            return  # the same answer, perhaps reworded: not saved again
         if self.args.observe or not self.site.team_id or not self.submit:
             return self.record("would_save", form=form["key"], body=body)
         problem = self.out_of_rules(body)
@@ -330,9 +358,10 @@ class Game:
             return self.record("refused", form=form["key"], body=body, why=problem)
         now = time.time()
         self.save_times = [t for t in self.save_times if now - t < 60]
-        if self.saves.get(form["key"], 0) >= SAVES_PER_FORM or len(self.save_times) >= SAVES_PER_MINUTE:
+        if any(self.saves.get((form["key"], i), 0) >= SAVES_PER_FORM for i in changed) or len(self.save_times) >= SAVES_PER_MINUTE:
             return self.record("refused", form=form["key"], body=body, why="too many saves")
-        self.saves[form["key"]] = self.saves.get(form["key"], 0) + 1
+        for i in changed:
+            self.saves[(form["key"], i)] = self.saves.get((form["key"], i), 0) + 1
         self.save_times.append(now)
         with self.lock:
             if self.blocked or not self.form or self.form["key"] != form["key"]:
