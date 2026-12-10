@@ -140,7 +140,7 @@ class Game:
             self.record("block", block=self.blocked)
             if not self.blocked:
                 self.dirty.set()
-        elif kind in ("timer", "answer_revealed", "start_game"):
+        elif kind in ("timer", "answer_revealed", "start_game", "calc"):  # calc: the site's scoring, for calibration later
             self.record(kind, **{k: v for k, v in msg.items() if k != "type"})
 
     def new_question(self):
