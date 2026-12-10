@@ -9,7 +9,7 @@ Talking: once on joining, a short hello, unasked. After that only when someone i
 the listener writes her reply in the same call that hears the audio (in character, by name if the person
 introduced themselves, never about the current question or anything only the site shows), and she says it
 once the call is quiet and no form is open. Her first reply adds that her connection lags a little. Only the host is
-told she is an AI (privately, by chat); the other teams learn it at the end.
+told she is an AI (privately, by chat); the host may announce her team to the others. She dodges the question herself.
 """
 
 import base64
@@ -31,7 +31,7 @@ LISTEN_WINDOW = 60  # seconds of sound heard at once
 LISTEN_EVERY = 10  # while people talk on without a pause
 PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a fixed beat
 
-# Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
+# Only the host is told she is an AI, and may announce her team; she dodges the question. No line says she is a person.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
 DELAY_NOTE = "У меня небольшая задержка со связью, извините."  # added once, after her first reply
 
