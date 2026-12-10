@@ -26,6 +26,10 @@ RULES = prompt.sections(__file__, "rules")  # by form name
 
 PROMPT = prompt.load(__file__, "answer")
 
+# how such questions are built and where to look for the twist, from practice between games: technique only,
+# never a past question or answer (README, fair play); lines starting with # are notes for people
+ASSOCIATIONS = "\n".join(l for l in prompt.load(__file__, "associations").splitlines() if not l.startswith("#")).strip()
+
 NEED = prompt.sections(__file__, "need")  # by kind of answer
 
 
@@ -210,7 +214,8 @@ def fill(model, rules, need, slides, saved=None):
             images.append(s["image"])
             text += f"\n(картинка этого слайда приложена, №{len(images)} по порядку картинок)"
         listing.append(f"[{n}] {head}\n{text}")
-    text = PROMPT.format(rules=rules, need=NEED[need], slides="\n\n".join(listing) or "(слайдов нет)")
+    text = PROMPT.format(rules=rules, need=NEED[need], associations=ASSOCIATIONS,
+                         slides="\n\n".join(listing) or "(слайдов нет)")
     if saved:
         text += (f"\nУже сдано: {saved}\nГде твой ответ по смыслу тот же, повтори сданный дословно, не переформулируй; "
                  "меняй только то, что действительно изменилось.\n")

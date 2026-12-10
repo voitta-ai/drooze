@@ -152,6 +152,7 @@ the videos.
 ```
 .venv/bin/python -m evening.calibrate games/<date>-evening   # accuracy by confidence band, per round
 .venv/bin/python -m evening.bets games/<date>-evening        # what other bet policies would have scored
+.venv/bin/python -m evening.practice games/<date>-evening ...  # practice: past keyed questions asked again
 ```
 
 It grades against a hand-filled `games/<date>-evening/key.json` (format in `evening/calibrate.py`).
@@ -180,6 +181,8 @@ Everything it hears and does is logged under `games/<date>/`.
 | `evening/record.py` | video before and after the game |
 | `evening/calibrate.py` | confidence against accuracy, after a game |
 | `evening/bets.py` | other bet policies scored on a game's answers, after a game |
+| `evening/practice.py` | practice session between games: past keyed questions, answered again and graded |
+| `evening/prompts/associations.md` | technique learned in practice (never past questions or answers) |
 | `evening/make_avatar.py` | her portrait, clips and the OBS scene |
 | `evening/prompts/*.md` | the prompts: answer (with `rules.md` and `need.md`), hear (with `world.md`) |
 | `drooze/__main__.py` | Др. Уз: the game loop and per-question state |
