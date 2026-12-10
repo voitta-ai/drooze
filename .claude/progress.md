@@ -231,3 +231,6 @@ PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her
 Ask the host, in her private chat intro, to name her team «Не надо ИИ»:
 `evening/play.sh game --team-name "Не надо ИИ"` (play.sh always passes `--chat-intro`).
 Drop the flag after that game.
+
+Record the talk before and after the game (#25): ask the host first, since other players are in it; then add
+`--record`. Video goes to `games/<date>-evening/video/` (not committed); the game itself is not recorded.
