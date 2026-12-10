@@ -122,7 +122,7 @@ changes in meaning, until the form closes.
 The host asked that the agent not break the site or interfere with the game, so, in code:
 
 - it sends only the login and its own team's forms, with its own team id;
-- every save is checked against the round's rules (Аукцион bids at most `--auction-cap`, 500);
+- every save is checked against the round's rules (Аукцион bids at most `--auction-cap`; `play.sh` passes a bid and cap of 100, the limit agreed for 2026-12-08);
 - at most 8 saves per question and 12 a minute;
 - `EZ_SUBMIT=off` in `.env` stops every save within seconds, while the agent keeps logging.
 
@@ -151,6 +151,7 @@ the videos.
 
 ```
 .venv/bin/python -m evening.calibrate games/<date>-evening   # accuracy by confidence band, per round
+.venv/bin/python -m evening.bets games/<date>-evening        # what other bet policies would have scored
 ```
 
 It grades against a hand-filled `games/<date>-evening/key.json` (format in `evening/calibrate.py`).
@@ -178,6 +179,7 @@ Everything it hears and does is logged under `games/<date>/`.
 | `evening/talk.py` | listening to the call, and her introduction and replies |
 | `evening/record.py` | video before and after the game |
 | `evening/calibrate.py` | confidence against accuracy, after a game |
+| `evening/bets.py` | other bet policies scored on a game's answers, after a game |
 | `evening/make_avatar.py` | her portrait, clips and the OBS scene |
 | `evening/prompts/*.md` | the prompts: answer (with `rules.md` and `need.md`), hear (with `world.md`) |
 | `drooze/__main__.py` | Др. Уз: the game loop and per-question state |

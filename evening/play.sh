@@ -59,4 +59,4 @@ if ! curl -s -m 2 -o /dev/null http://127.0.0.1:8765/; then
   curl -s -m 2 -o /dev/null http://127.0.0.1:8765/ || { echo "the capture service did not come up: see ${CAPTURE%/*}/capture.log"; exit 1; }
 fi
 
-exec .venv/bin/python -m evening --zoom --chat-intro --banter ${CAMERA[@]+"${CAMERA[@]}"} ${MODE[@]+"${MODE[@]}"} "$@"
+exec .venv/bin/python -m evening --zoom --chat-intro --banter --auction-bid 100 --auction-cap 100 ${CAMERA[@]+"${CAMERA[@]}"} ${MODE[@]+"${MODE[@]}"} "$@"

@@ -45,7 +45,9 @@ def round_of(form):
     return None if name in ("wager", "sprint_final_tab") else name  # wagers are not answers; sprint_final_tab was pre-game
 
 
-def main(game):
+def load(game):
+    """(answers, slides, hints, key): the answer behind each form's last save, the answer slides, the host's
+    announced answers, and key.json."""
     answers, slides, latest, hints = {}, {}, {}, []
     with open(os.path.join(game, "events.jsonl")) as f:
         for line in f:
@@ -59,7 +61,11 @@ def main(game):
             elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
                 slides[e["key"][:-len("_answer")]] = " ".join(x for x in (e.get("title"), e.get("text")) if x)
     path = os.path.join(game, "key.json")
-    key = json.load(open(path)) if os.path.exists(path) else {}
+    return answers, slides, hints, json.load(open(path)) if os.path.exists(path) else {}
+
+
+def main(game):
+    answers, slides, hints, key = load(game)
     for page, text in slides.items():
         print(f"answer slide {page}: {text}")
     for hint in hints:
