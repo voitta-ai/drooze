@@ -52,6 +52,9 @@ class Stub:
                     "kind": "image" if image else "text", "text": e.get("text") or "", "title": e.get("title") or "",
                     "top_title": e.get("top_title") or "", "page_key": e.get("key") or "", "image": image}
         self.rows = next((e["rows"] for e in events if e["event"] == "answer" and e.get("rows")), [])
+        # what the site held when a wager was read on the night (the moment stake reads the team's points from it)
+        self.held = {(e["body"].get("module"), str(e["body"].get("round"))): e["held"] for e in events
+                     if e["event"] == "commit" and e.get("held") and (e.get("body") or {}).get("name") == "wager"}
 
     def slide(self, page, key):
         return self.slides[(str(page), key or "")]
@@ -65,7 +68,7 @@ class Stub:
         return ["#SUCCESS#"]
 
     def read(self, body):
-        return ["#SUCCESS#", body.get("value")]
+        return self.held.get((body.get("module"), str(body.get("round"))), ["#SUCCESS#", body.get("value")])
 
 
 class Replay(Game):
