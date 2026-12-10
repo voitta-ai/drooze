@@ -240,8 +240,9 @@ the host's remarks; `key.notes.md` next to it says where each entry came from.
 #18 closed: the full-game replay of 2026-12-08 reproduces the night (table on #18; #57 fixed the stub's
 Момент stake). #4 closed, not planned: on the 3 graded Выбор questions Jev scored 0/3 and her answerer 2/3.
 #6 (#58): `python -m evening.bets games/<date>-evening` scores other bet policies; `play.sh` now passes
-`--auction-bid 100 --auction-cap 100`. Waiting on Gregory: whether to move `--pref-order` (4; 5 would have
-earned +500 on 2026-12-08) and `--double-at` (90) toward expected value.
+`--auction-bid 100 --auction-cap 100`. Gregory's call (#6): defaults moved toward expected value,
+`--pref-order 5` (was 4; would have earned +500 on 2026-12-08) and `--double-at 80` (was 90). Rerun
+`evening.bets` after each game with a filled key.json to check them.
 
 ## Next game only
 

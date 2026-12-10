@@ -512,8 +512,8 @@ def parser():
     p.add_argument("--banter-every", type=int, default=5,
                    help="seconds between her replies at least; she speaks only when spoken to (default: %(default)s)")
     p.add_argument("--capture", default="http://127.0.0.1:8765", help="capture service, capture/ (default: %(default)s)")
-    p.add_argument("--double-at", type=int, default=90, help="Выбор: double a question at this confidence (default: %(default)s)")
-    p.add_argument("--pref-order", type=int, default=4, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
+    p.add_argument("--double-at", type=int, default=80, help="Выбор: double a question at this confidence (default: %(default)s)")
+    p.add_argument("--pref-order", type=int, default=5, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
     p.add_argument("--auction-bid", type=int, default=100, help="Аукцион: bid per theme (default: %(default)s)")
     p.add_argument("--auction-cap", type=int, default=500, help="Аукцион: the largest bid ever sent (default: %(default)s)")
     p.add_argument("--reveal-at", type=int, default=80, help="Разоблачение: answer before the last clue at this confidence (default: %(default)s)")
