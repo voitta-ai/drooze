@@ -125,6 +125,25 @@ class Talk:
         return {"kind": "text", "title": "Ведущий сказал вслух (недавно, по порядку)", "top_title": "",
                 "text": "\n".join(self.heard[-4:]), "page_key": "", "image": None}
 
+    def note(self, said):
+        """Keep a host remark for the answering model. A re-transcription of one already kept (the same words
+        heard again, perhaps more fully) replaces it instead of taking another slot. True if anything changed."""
+        import difflib
+
+        def words(s):
+            return re.sub(r"[^\w\s]", "", s.lower().replace("ё", "е")).split()
+
+        new = words(said)
+        for i, old in enumerate(self.heard):
+            ow = words(old)
+            if " ".join(new) in " ".join(ow):
+                return False  # nothing new in it
+            if " ".join(ow) in " ".join(new) or difflib.SequenceMatcher(None, ow, new).ratio() >= 0.6:
+                self.heard = self.heard[:i] + self.heard[i + 1:] + [said if len(new) >= len(ow) else old]
+                return True
+        self.heard = (self.heard + [said])[-8:]
+        return True
+
     def sound(self):
         """The last minute of the call, but nothing from before she last spoke: what she answered is not asked again."""
         recent = self.ears.since(self.heard_from)
@@ -183,8 +202,7 @@ class Talk:
                 continue
             self.waiting = got["waiting"]
             said = got["host_said"].strip()
-            if said and said not in self.heard:
-                self.heard = (self.heard + [said])[-8:]
+            if said and self.note(said):
                 self.game.dirty.set()
             for name in (n.strip() for n in got["names"].split(",")):
                 if name and name not in self.names:
