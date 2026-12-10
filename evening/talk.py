@@ -44,7 +44,9 @@ PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 HEAR_PROMPT = prompt.load(__file__, "hear").replace("{world}", prompt.load(__file__, "world").strip())  # her fixed canon
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
-                               "reply": brain.STR})
+                               "reply": brain.STR, "new_facts": brain.STR})
+MEMORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games", "world.md")
+# What she has told about her world beyond world.md, kept across games on this Mac (games/ is not committed).
 
 
 logging.getLogger("obsws_python").setLevel(logging.WARNING)  # it logs the password when it connects
@@ -63,6 +65,21 @@ def camera(scene):
         client.disconnect()
     except Exception as e:
         logging.warning("camera: %s", e)
+
+
+def remembered():
+    """Her own additions to her world, as told so far; empty before the first."""
+    try:
+        with open(MEMORY, encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def remember(facts):
+    os.makedirs(os.path.dirname(MEMORY), exist_ok=True)
+    with open(MEMORY, "a", encoding="utf-8") as f:
+        f.write("".join(f"- {line.strip().lstrip('- ')}\n" for line in facts.splitlines() if line.strip()))
 
 
 def wav(pcm, rate):
@@ -85,6 +102,7 @@ class Talk:
         self.waiting = False
         self.cued = 0  # when someone last spoke to her; she speaks only after that
         self.reply = ""  # what she will say to whoever last spoke to her
+        self.reply_facts = ""  # new details of her world in that reply, remembered once it is said
         self.names = []  # names heard in the call, so she can address people back
         self.replies = 0
         self.heard_from = 0  # ears offset when she last finished speaking: she listens only to what came after
@@ -108,12 +126,14 @@ class Talk:
     def hear(self):
         url, model, key = brain.need_env("LISTEN_URL", "LISTEN_MODEL", "LISTEN_API_KEY")
         known = "Уже прозвучали имена: " + ", ".join(self.names) + "." if self.names else ""
+        told = remembered()
+        memory = "Что она уже рассказывала о своём мире (тоже канон):\n" + told + "\n" if told else ""
         recent = ""
         if self.said:
             recent = "\nЕё последние реплики: " + " / ".join(self.said[-3:]) + "."
             if not self.may_name_probability():
                 recent += " В следующей реплике не называй вероятностей и процентов."
-        content = [{"type": "text", "text": HEAR_PROMPT.replace("{known}", known).replace("{recent}", recent)},
+        content = [{"type": "text", "text": HEAR_PROMPT.replace("{memory}", memory).replace("{known}", known).replace("{recent}", recent)},
                    {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
@@ -158,7 +178,7 @@ class Talk:
                     self.names = (self.names + [name])[-20:]
             # what was heard before she last spoke is already answered
             if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
-                self.reply, self.cued = got["reply"].strip(), time.time()
+                self.reply, self.reply_facts, self.cued = got["reply"].strip(), got["new_facts"].strip(), time.time()
             if said or got["addressed"] or got["said_to_her"]:
                 self.game.record("heard", **got)
             else:
@@ -221,6 +241,9 @@ class Talk:
                 if self.lines > 0:
                     self.replies += 1
                     self.said = (self.said + [reply])[-10:]
+                    if self.reply_facts:
+                        remember(self.reply_facts)
+                        self.game.record("remembered", facts=self.reply_facts)
                     self.reply = ""
                 self.lines += 1
             self.spoken = time.time()

@@ -126,4 +126,4 @@ host hands them out. Until then, and always with `--observe`, answers are only l
 | `evening/site.py` | the site's socket.io feed, slides, login and answer forms |
 | `evening/brain.py` | the answering waterfall, one form at a time |
 | `evening/talk.py` | listening to the call, and her introduction and banter |
-| `evening/prompts/*.md` | the model prompts: answer (with `rules.md` and `need.md` by section), hear (with `world.md`, her fixed canon: family, pets, travels; she invents nothing beyond it) |
+| `evening/prompts/*.md` | the model prompts: answer (with `rules.md` and `need.md` by section), hear (with `world.md`, her canon: family, pets, travels; what she adds to it aloud is kept in `games/world.md` on the game Mac and stays canon from then on) |
