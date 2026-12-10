@@ -46,6 +46,7 @@ Everything it hears and does is logged under `games/<date>/` (gitignored).
 | `drooze/ax.py` | reading and pressing another app's controls |
 | `drooze/ears.py` | sound and screen from the capture service |
 | `drooze/voice.py` | speech into the call |
+| `drooze/prompts/*.md` | the model prompts: listen, answer, host |
 
 ## evening: «Вечерний Зум»
 
@@ -124,3 +125,4 @@ host hands them out. Until then, and always with `--observe`, answers are only l
 | `evening/site.py` | the site's socket.io feed, slides, login and answer forms |
 | `evening/brain.py` | the answering waterfall, one form at a time |
 | `evening/talk.py` | listening to the call, and her introduction and banter |
+| `evening/prompts/*.md` | the model prompts: answer (with `rules.md` and `need.md` by section), hear |
