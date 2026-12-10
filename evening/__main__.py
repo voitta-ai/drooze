@@ -57,6 +57,7 @@ class Game:
         self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
+        self.over = None  # once the game has ended: a summary of its forms, for talking about it
         self.closed_at = 0  # when the last form closed (blocked, or no form)
         self.saved = {}  # form key -> the value last saved for it
         self.login_tried = None
@@ -65,6 +66,26 @@ class Game:
         self.save_times = []
         self.talk = None  # ears and voice in the call, with --listen
         self.revealed = set()  # riddles of Разоблачение already answered
+
+    def summary(self):
+        """The game as she played it, from today's log: per form, her last answer, its reason and confidence,
+        and what was saved; then the answers the host announced. For talking about the game once it is over."""
+        answers, saved, announced = {}, {}, []
+        with open(os.path.join(self.day, "events.jsonl")) as f:
+            for line in f:
+                e = json.loads(line)
+                if e["event"] == "answer":
+                    answers[e["form"]] = e
+                elif e["event"] == "commit":
+                    saved[e["form"]] = e["body"].get("value") or e["body"].get("pairs_text") or e["body"]
+                elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
+                    announced.append(f"{e['key']}: {e.get('title') or ''} {e.get('text') or ''}".strip()[:300])
+        lines = []
+        for form, a in answers.items():
+            said = a.get("answer") or a.get("value") or a.get("letters") or [i.get("answer") for i in a.get("items", [])]
+            lines.append(f"{form}: ответ {said}; уверенность {a.get('confidence', '')}; сдано {saved.get(form, 'ничего')}; "
+                         f"почему: {a.get('reason', '')}"[:500])
+        return "\n".join(lines + ["Ответы, которые объявил ведущий:"] + announced)
 
     def record(self, event, **fields):
         line = {"at": datetime.datetime.now().isoformat(timespec="seconds"), "event": event, **fields}
@@ -84,6 +105,9 @@ class Game:
                 pages = [(msg.get(f"id{i}"), msg.get(f"key{i}")) for i in range(1, 7) if msg.get(f"id{i}")]
             else:
                 self.record("page", name=name, page=msg.get("page"))
+                if name == "trophy" and self.over is None:  # the final standings: the game is over
+                    self.over = self.summary()
+                    self.record("game_over")
                 return
             with self.lock:
                 self.seq += 1
