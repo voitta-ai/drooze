@@ -48,6 +48,11 @@ DELAY_NOTE = "У меня небольшая задержка со связью,
 PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 
 HEAR_PROMPT = prompt.load(__file__, "hear").replace("{world}", prompt.load(__file__, "world").strip())  # her fixed canon
+# With --transcribe the listener gets the call as text, not sound; hear.md speaks of sound, so this comes first.
+AS_TEXT = ("Вместо звука ниже дана автоматическая расшифровка речи в звонке, сделанная на её компьютере: без пунктуации, "
+           "без пометок, кто говорит, с возможными искажениями имён и редких слов (например, «Сыроежки» — скорее всего "
+           "«Сыроежкина»). Всё, что дальше сказано про звук или запись, относится к этой расшифровке; кто говорит, "
+           "понимай по смыслу и по тому, как люди представляются.\n\n")
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"},
                                "by_name": {"type": "boolean"}, "follow_up": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
@@ -101,11 +106,16 @@ def wav(pcm, rate):
 
 
 class Talk:
-    def __init__(self, game, capture, banter_every):
+    def __init__(self, game, capture, banter_every, transcribe=False):
         from drooze.ears import RATE, Ears  # the call's sound comes from the capture service in capture/
 
         self.game, self.rate, self.banter_every = game, RATE, banter_every
         self.ears = Ears(capture)
+        self.transcript = None  # with --transcribe, the call as text, transcribed on this Mac
+        if transcribe:
+            from .transcript import Transcript
+
+            self.transcript = Transcript(self.ears)
         self.heard = []  # what the host said lately that bears on the answers
         self.waiting = False
         self.cued = 0  # when someone last spoke to her; she speaks only after that
@@ -166,12 +176,22 @@ class Talk:
                     "Говори честно и своими словами: если ошиблась, скажи, в чём (например, отвечала по подсказкам "
                     "прошлой загадки), но никогда не упоминай программы, модели, код или данные. Как она играла:\n"
                     + self.game.over)
-        content = [{"type": "text", "text": HEAR_PROMPT.replace("{game}", game).replace("{memory}", memory).replace("{known}", known).replace("{recent}", recent)},
-                   {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
+        text = HEAR_PROMPT.replace("{game}", game).replace("{memory}", memory).replace("{known}", known).replace("{recent}", recent)
+        said = ""
+        if self.transcript and self.transcript.alive():  # the same minute as text; the sound itself if there is none yet
+            said = self.transcript.since(max(self.heard_from, self.ears.now() - LISTEN_WINDOW * self.rate * 2))
+        if said:
+            content = [{"type": "text", "text": AS_TEXT + text + "\n\nРасшифровка:\n" + said}]
+        else:
+            content = [{"type": "text", "text": text},
+                       {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        started = time.time()
         with urllib.request.urlopen(req, timeout=40) as r:
-            return json.loads(json.load(r)["choices"][0]["message"]["content"])
+            got = json.loads(json.load(r)["choices"][0]["message"]["content"])
+        got["_path"], got["_seconds"] = "text" if said else "audio", round(time.time() - started, 2)
+        return got
 
     def spoke_since(self, offset):
         """True if someone said something in the call after that ears offset: at least 0.4 s of sound above
