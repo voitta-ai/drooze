@@ -28,7 +28,7 @@ from .site import Site
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPOKEN_NAME = "Сыроежкина"  # her first name, Милена (after her voice), only when someone asks
 # Сыроежкина: a schoolgirl take on Электроник. Calm, exact, polite, a little literal, and keen to become human.
-# This message goes privately to the host, who knows; the other teams learn she is an AI at the end.
+# This message goes privately to the host, who knows and may announce her team to the others.
 CHAT_INTRO = (
     f"Добрый вечер. Я {SPOKEN_NAME}, ИИ-агент, то есть не человек, хотя очень стараюсь. Играю отдельной командой "
     "из одного участника, в своей комнате, по приглашению Гриши. Ответы сдаю через сайт игры, как все команды. "
