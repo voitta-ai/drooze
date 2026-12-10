@@ -35,7 +35,8 @@ PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a
 # Only the host is told she is an AI, and may announce her team; she dodges the question. No line says she is a person.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
 DELAY_NOTE = "У меня небольшая задержка со связью, извините."  # added once, after her first reply
-# Naming a probability is one of her devices, not the only one: at most one reply in three, never two in a row.
+# Naming a probability is one of her devices, not the only one: the listener is asked to keep it to at most
+# one reply in three, never two in a row. Nothing she is about to say is cut.
 PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 
 HEAR_PROMPT = prompt.load(__file__, "hear")
@@ -165,13 +166,6 @@ class Talk:
         """At most one reply in three names a probability, never two in a row: neither of the last two may have."""
         return not any(PROBABILITY.search(line) for line in self.said[-2:])
 
-    def without_probability(self, reply):
-        """The reply with its probability sentences dropped, if the last replies already named one; may be empty."""
-        if self.may_name_probability():
-            return reply
-        sentences = re.split(r"(?<=[.!?…])\s+", reply)
-        return " ".join(s for s in sentences if not PROBABILITY.search(s)).strip()
-
     def may_talk(self):
         game = self.game
         with game.lock:
@@ -212,11 +206,7 @@ class Talk:
             if self.lines == 0:
                 line = SPOKEN_INTRO
             else:
-                reply = self.without_probability(self.reply)
-                if not reply:  # it was only a probability, again: let it go unsaid
-                    self.game.record("speak", text=self.reply, outcome="dropped_probability")
-                    self.reply = ""
-                    continue
+                reply = self.reply
                 line = reply + (" " + DELAY_NOTE if self.replies == 0 else "")
             self.spoken = time.time()
             outcome = self.speak(line)
