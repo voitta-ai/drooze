@@ -7,7 +7,7 @@ to talk.
 
 Talking: once on joining, a short hello, unasked. After that only when someone in the call speaks to her:
 the listener writes her reply in the same call that hears the audio (in character, by name if the person
-introduced themselves, never about the current question or anything only the site shows), and she says it
+introduced themselves, while the game runs never about its questions or anything only the site shows), and she says it
 once the call is quiet and no form is open (within FRESH seconds of being spoken to, never with a reply held through a form, and not in the first AFTER_FORM seconds after a form closes). Her first reply adds that her connection lags a little. Only the host is
 told she is an AI (privately, by chat); the host may announce her team to the others. She dodges the question herself.
 """
@@ -140,7 +140,13 @@ class Talk:
             recent = "\nЕё последние реплики: " + " / ".join(self.said[-3:]) + "."
             if not self.may_name_probability():
                 recent += " В следующей реплике не называй вероятностей и процентов."
-        content = [{"type": "text", "text": HEAR_PROMPT.replace("{memory}", memory).replace("{known}", known).replace("{recent}", recent)},
+        game = ""
+        if self.game.over is not None:  # once it is over she may talk about the game, honestly and in her own words
+            game = ("\nИгра закончилась. Теперь о ней можно говорить: о вопросах, своих ответах и почему они такие. "
+                    "Говори честно и своими словами: если ошиблась, скажи, в чём (например, отвечала по подсказкам "
+                    "прошлой загадки), но никогда не упоминай программы, модели, код или данные. Как она играла:\n"
+                    + self.game.over)
+        content = [{"type": "text", "text": HEAR_PROMPT.replace("{game}", game).replace("{memory}", memory).replace("{known}", known).replace("{recent}", recent)},
                    {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
