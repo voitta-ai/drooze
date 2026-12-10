@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import os
+import re
 import time
 import urllib.request
 import wave
@@ -34,6 +35,8 @@ PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a
 # Only the host is told she is an AI; the others learn it at the end. No line says she is a person either.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
 DELAY_NOTE = "У меня небольшая задержка со связью, извините."  # added once, after her first reply
+# Naming a probability is one of her devices, not the only one: at most one reply in three, never two in a row.
+PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 
 HEAR_PROMPT = prompt.load(__file__, "hear")
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
@@ -84,6 +87,7 @@ class Talk:
         self.heard_from = 0  # ears offset when she last finished speaking: she listens only to what came after
         self.spoken = 0  # when she last spoke
         self.lines = 0
+        self.said = []  # her replies so far, newest last
         self.zoom_where = None
 
     def notes(self):
@@ -101,7 +105,12 @@ class Talk:
     def hear(self):
         url, model, key = brain.need_env("LISTEN_URL", "LISTEN_MODEL", "LISTEN_API_KEY")
         known = "Уже прозвучали имена: " + ", ".join(self.names) + "." if self.names else ""
-        content = [{"type": "text", "text": HEAR_PROMPT.replace("{known}", known)},
+        recent = ""
+        if self.said:
+            recent = "\nЕё последние реплики: " + " / ".join(self.said[-3:]) + "."
+            if not self.may_name_probability():
+                recent += " В следующей реплике не называй вероятностей и процентов."
+        content = [{"type": "text", "text": HEAR_PROMPT.replace("{known}", known).replace("{recent}", recent)},
                    {"type": "input_audio", "input_audio": {"data": wav(self.sound(), self.rate), "format": "wav"}}]
         body = json.dumps({"model": model, "messages": [{"role": "user", "content": content}], "response_format": HEARD}).encode()
         req = urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
@@ -152,6 +161,17 @@ class Talk:
             else:
                 logging.info("heard nothing for her (%.1f s)", time.time() - last_at)
 
+    def may_name_probability(self):
+        """At most one reply in three names a probability, never two in a row: neither of the last two may have."""
+        return not any(PROBABILITY.search(line) for line in self.said[-2:])
+
+    def without_probability(self, reply):
+        """The reply with its probability sentences dropped, if the last replies already named one; may be empty."""
+        if self.may_name_probability():
+            return reply
+        sentences = re.split(r"(?<=[.!?…])\s+", reply)
+        return " ".join(s for s in sentences if not PROBABILITY.search(s)).strip()
+
     def may_talk(self):
         game = self.game
         with game.lock:
@@ -192,7 +212,12 @@ class Talk:
             if self.lines == 0:
                 line = SPOKEN_INTRO
             else:
-                line = self.reply + (" " + DELAY_NOTE if self.replies == 0 else "")
+                reply = self.without_probability(self.reply)
+                if not reply:  # it was only a probability, again: let it go unsaid
+                    self.game.record("speak", text=self.reply, outcome="dropped_probability")
+                    self.reply = ""
+                    continue
+                line = reply + (" " + DELAY_NOTE if self.replies == 0 else "")
             self.spoken = time.time()
             outcome = self.speak(line)
             self.game.record("speak", text=line, outcome=outcome)
@@ -200,6 +225,7 @@ class Talk:
                 self.heard_from = self.ears.now()
                 if self.lines > 0:
                     self.replies += 1
+                    self.said = (self.said + [reply])[-10:]
                     self.reply = ""
                 self.lines += 1
             self.spoken = time.time()
