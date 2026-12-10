@@ -199,8 +199,9 @@ def pairs(model, rows, slides):
     return out, got
 
 
-def fill(model, rules, need, slides):
-    """Fill one form. need is a NEED key; slides are Site.slide() results, oldest first."""
+def fill(model, rules, need, slides, saved=None):
+    """Fill one form. need is a NEED key; slides are Site.slide() results, oldest first; saved is what is already
+    saved in this form, so an answer that means the same comes back word for word and is not saved again."""
     listing, images = [], []
     for n, s in enumerate(slides, 1):
         head = " / ".join(x for x in (s["top_title"], s["title"]) if x) or "(без заголовка)"
@@ -210,6 +211,9 @@ def fill(model, rules, need, slides):
             text += f"\n(картинка этого слайда приложена, №{len(images)} по порядку картинок)"
         listing.append(f"[{n}] {head}\n{text}")
     text = PROMPT.format(rules=rules, need=NEED[need], slides="\n\n".join(listing) or "(слайдов нет)")
+    if saved:
+        text += (f"\nУже сдано: {saved}\nГде твой ответ по смыслу тот же, повтори сданный дословно, не переформулируй; "
+                 "меняй только то, что действительно изменилось.\n")
     got = model.ask(text, images, {**SCHEMAS, "pairs": PAIRS}.get(need, ONE))
     if "items" in got:  # exactly five, whatever the model returned
         blank = {"choice1": "A", "choice2": "T"}.get(need, "")
