@@ -39,7 +39,7 @@ DELAY_NOTE = "У меня небольшая задержка со связью,
 # one reply in three, never two in a row. Nothing she is about to say is cut.
 PROBABILITY = re.compile(r"вероятност|процент", re.IGNORECASE)
 
-HEAR_PROMPT = prompt.load(__file__, "hear")
+HEAR_PROMPT = prompt.load(__file__, "hear").replace("{world}", prompt.load(__file__, "world").strip())  # her fixed canon
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"}, "addressed": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
                                "reply": brain.STR})
