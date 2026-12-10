@@ -143,10 +143,17 @@ anything up. She is held to the same line:
   from what they lived; neither is a lookup, so both are fair. We do not add search or a hidden helper to
   make her leaps look more human; if her associations are flatter than a team's, that is part of the game.
 - **She trains between games, as a team does.** After each game, a practice session on past questions
-  (`evening/practice.py`) shows where her leaps fell short. What she learns goes into
-  `evening/prompts/associations.md` as technique only: how such questions are built and where to look
-  for the twist. It never holds a question, an answer or a fact taken from a past game. Those would be
-  notes brought to the table, which is retrieval, not memory.
+  (`evening/practice.py`) shows where her leaps fell short. It uses published packs she cannot have
+  read, because they came out after her models were trained. Two things turn practice into
+  technique:
+  - the session itself, which compares her answers with the authors';
+  - a human trainer (Gregory), who reads a sample of her misses with her reasoning and writes down what
+    a coach would tell a player.
+
+  What she learns goes into `evening/prompts/associations.md` as technique only: how such questions
+  are built and where to look for the twist. It never holds a question, an answer or a fact taken from
+  a past game. Those would be notes brought to the table, which is retrieval, not memory. The trainer
+  coaches between games only; during a game nobody helps her.
 - **How she plays is never hidden from the host.** The host knows she is an AI and how she plays; asked in
   the call whether she searched, she answers truthfully.
 
