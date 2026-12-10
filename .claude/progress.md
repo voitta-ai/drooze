@@ -202,7 +202,7 @@ auction, pairs and exchange shapes.
 ## Round of 2026-12-09: merged, to test together
 
 PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her world canon and memory). In the test room
-(`evening/play.sh test --observe`), check:
+(`evening/play.sh test --observe`), check (gathered with everything merged since in #63, the one checklist for the next test meeting):
 
 - #19: 15+ spoken lines: at most a third name a probability, none back to back, other devices show up.
 - #10: a reply held through a short form is not said after it closes; she is quiet ~10 s after a close.
