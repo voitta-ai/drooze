@@ -500,11 +500,11 @@ def main():
     p.add_argument("--team-name", help="with --chat-intro, ask the host to give her team this name (one game's request)")
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
-    p.add_argument("--listen", action="store_true", help="hear the call (operationbi's capture service) for what the host says aloud")
+    p.add_argument("--listen", action="store_true", help="hear the call (the capture service in capture/) for what the host says aloud")
     p.add_argument("--banter", action="store_true", help="speak the introduction and banter while people wait (implies --listen and --zoom)")
     p.add_argument("--banter-every", type=int, default=5,
                    help="seconds between her replies at least; she speaks only when spoken to (default: %(default)s)")
-    p.add_argument("--capture", default="http://127.0.0.1:8765", help="operationbi capture service (default: %(default)s)")
+    p.add_argument("--capture", default="http://127.0.0.1:8765", help="capture service, capture/ (default: %(default)s)")
     p.add_argument("--double-at", type=int, default=90, help="Выбор: double a question at this confidence (default: %(default)s)")
     p.add_argument("--pref-order", type=int, default=4, help="Преферанс: how many right answers to order, 4-7 (default: %(default)s)")
     p.add_argument("--auction-bid", type=int, default=100, help="Аукцион: bid per theme (default: %(default)s)")

@@ -101,7 +101,7 @@ def wav(pcm, rate):
 
 class Talk:
     def __init__(self, game, capture, banter_every):
-        from drooze.ears import RATE, Ears  # the call's sound comes from operationbi's capture service
+        from drooze.ears import RATE, Ears  # the call's sound comes from the capture service in capture/
 
         self.game, self.rate, self.banter_every = game, RATE, banter_every
         self.ears = Ears(capture)

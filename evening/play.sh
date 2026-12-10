@@ -18,7 +18,7 @@ shift
 source ~/.bash_profile >/dev/null 2>&1 || true
 set -euo pipefail
 cd "$REPO"
-CAPTURE=~/g/git.debedb/operationbi/capture/capturectl
+CAPTURE="$REPO/capture/capturectl"
 
 # This Mac's Zoom is hers: whatever it holds (another meeting, a preview, a rejoin offer) is stopped first.
 if pgrep -xq zoom.us; then
