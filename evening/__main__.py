@@ -464,7 +464,10 @@ class Game:
                         self.talk.zoom_where = now
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
                     tries += 1
-                    sent = zoom.chat(CHAT_INTRO)
+                    intro = CHAT_INTRO
+                    if self.args.team_name:  # a request for this game only, passed on the command line
+                        intro += f" Если можно, назовите, пожалуйста, мою команду «{self.args.team_name}»."
+                    sent = zoom.chat(intro)
                     introduced = sent or tries >= 5  # the participants list may not be filled in yet
                     self.record("chat_intro", sent=sent, attempt=tries)
             except Exception as e:  # the client redraws its windows under us
@@ -482,6 +485,7 @@ def main():
                    help="use the test meeting (ZOOM_TEST_HOST, ZOOM_TEST_MEETING, ZOOM_TEST_PASSCODE), never the game's")
     p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
+    p.add_argument("--team-name", help="with --chat-intro, ask the host to give her team this name (one game's request)")
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
     p.add_argument("--listen", action="store_true", help="hear the call (operationbi's capture service) for what the host says aloud")

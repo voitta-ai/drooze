@@ -225,3 +225,9 @@ PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her
 - #42: a Разоблачение answer can change within its clue and is final once the next clue opens.
 - #9: rewordings are not re-saved; Выбор and Аукцион count saves per question.
 - Open: #37 (names: only people actually in the call).
+
+## Next game only
+
+Ask the host, in her private chat intro, to name her team «Не надо ИИ»:
+`evening/play.sh game --team-name "Не надо ИИ"` (play.sh always passes `--chat-intro`).
+Drop the flag after that game.
