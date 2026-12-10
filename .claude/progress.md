@@ -198,3 +198,19 @@ save `pairs_text` as one letter per row; Биржа sends `bet` from 100/300/500
 (read back `[ok, answer, bet, used...]`). The Биржа scoring is not in the FAQ; the bet follows confidence.
 Pairs matching checked with synthetic lists. Never tested: a real slide load, a real save, the wager,
 auction, pairs and exchange shapes.
+
+## Round of 2026-12-09: merged, to test together
+
+PRs #26-#32 (issues #21, #15, #19, #8, #10, plus her world canon and memory). In the test room
+(`evening/play.sh test --observe`), check:
+
+- #19: 15+ spoken lines: at most a third name a probability, none back to back, other devices show up.
+- #10: a reply held through a short form is not said after it closes; she is quiet ~10 s after a close.
+- #8: on a new form her first answer cites no slide or host remark from the previous question
+  (#29 also clears the host's remarks on a new form: watch for a question read aloud before its form opens).
+- World: asked about family, pets, travels, she matches `evening/prompts/world.md`; asked about a past
+  game, she remembers no questions (the attic).
+- Memory: details she invents and says land in `games/world.md` (`remembered` events) and are not
+  contradicted later. Weak spot: the Flash-Lite listener may miss some. Copying good lines into
+  `world.md` is a manual, reviewed step.
+- Asked whether she is an AI, she still dodges with a joke (#15, decided).
