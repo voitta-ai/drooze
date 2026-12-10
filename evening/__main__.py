@@ -71,18 +71,25 @@ class Game:
         self.revealed = {}  # Разоблачение riddle -> the form (clue) its answer was saved at
 
     def summary(self):
-        """The game as she played it, from today's log: per form, her last answer, its reason and confidence,
-        and what was saved; then the answers the host announced. For talking about the game once it is over."""
-        answers, saved, announced = {}, {}, []
+        """The game as she played it, from today's log: per form, the answer behind its last save, with its reason
+        and confidence, and what was saved; then the answers the host announced (on slides and aloud). For talking
+        about the game once it is over."""
+        answers, saved, announced, latest = {}, {}, [], {}
         with open(os.path.join(self.day, "events.jsonl")) as f:
             for line in f:
                 e = json.loads(line)
                 if e["event"] == "answer":
-                    answers[e["form"]] = e
+                    latest[e["form"]] = e
                 elif e["event"] == "commit":
-                    saved[e["form"]] = e["body"].get("value") or e["body"].get("pairs_text") or e["body"]
+                    body = e["body"]
+                    vals = [body[k] for k in ("val1", "val2", "val3", "val4", "val5") if body.get(k)]
+                    saved[e["form"]] = body.get("value") or body.get("pairs_text") or "; ".join(vals) or body
+                    if e["form"] in latest:
+                        answers[e["form"]] = latest[e["form"]]  # a save follows the answer it carries
                 elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
                     announced.append(f"{e['key']}: {e.get('title') or ''} {e.get('text') or ''}".strip()[:300])
+                elif e["event"] == "heard" and (e.get("announced") or "").strip():
+                    announced.append(e["announced"].strip()[:300])
         lines = []
         for form, a in answers.items():
             said = a.get("answer") or a.get("value") or a.get("letters") or [i.get("answer") for i in a.get("items", [])]
