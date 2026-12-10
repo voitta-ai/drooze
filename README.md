@@ -88,7 +88,8 @@ portrait, her microphone is BlackHole (the log says `audio_devices_set`), she sa
 the call is quiet, and when you speak to her ("Сыроежкина, как тебя зовут?") she answers. Then `evening/play.sh game` for the game.
 
 The player is Сыроежкина (first name Милена, after her voice, said only when asked), a schoolgirl take on Электроник: calm, exact, polite, a little literal. Only the
-host is told she is an AI (`--chat-intro`, privately); the other teams learn it at the end, and no line she
+host is told she is an AI (`--chat-intro`, privately), and the host may announce her team to the others (on
+2026-12-08 the host named team «ИИ» aloud at the start); she herself still dodges the question, and no line she
 says claims she is a person.
 
 Answers come from a waterfall of models (`ANSWER_RUNGS`): Claude Opus through Claude Code on the
