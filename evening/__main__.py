@@ -39,6 +39,7 @@ EXCHANGE_BETS = [100, 300, 500, 700, 1000]
 TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
               "sprint_final_tab", "sprint_mini_tab"}
 KEEP_SLIDES = 15  # the most slides the model is shown at once
+WITH_FORM = 5  # seconds: a slide pushed this shortly before a form opens belongs to that form's question
 SAVES_PER_FORM = 8  # a form re-saved more often than this is left as it is
 SAVES_PER_MINUTE = 12  # across all forms
 
@@ -52,6 +53,8 @@ class Game:
         self.dirty = threading.Event()
         self.slides = []  # (sequence, slide) shown since the last form closed
         self.seq = 0
+        self.seq_at = 0  # when the latest slide push came
+        self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
         self.saved = {}  # form key -> the value last saved for it
@@ -83,7 +86,7 @@ class Game:
                 return
             with self.lock:
                 self.seq += 1
-                seq = self.seq
+                seq, self.seq_at = self.seq, time.time()
             for page, key in pages:
                 threading.Thread(target=self.load_slide, args=(seq, page, key), daemon=True).start()
         elif kind == "answer":
@@ -95,6 +98,7 @@ class Game:
                     key = f"{name}:{msg.get('entry', '')}:{msg.get('round', '')}"
                     if not self.form or self.form["key"] != key:
                         self.form = {"name": name, "round": msg.get("round"), "entry": msg.get("entry") or "", "key": key}
+                        self.new_question()
                     else:
                         return
             self.record("form", **(self.form or {"name": None}))
@@ -109,6 +113,15 @@ class Game:
                 self.dirty.set()
         elif kind in ("timer", "answer_revealed", "start_game"):
             self.record(kind, **{k: v for k, v in msg.items() if k != "type"})
+
+    def new_question(self):
+        """A new form opened: drop the slides and the host's remarks of earlier questions, so its first answer
+        is not made from them. The slide push that came with the form (just before it, or after it) stays.
+        Called with the lock held."""
+        self.min_seq = self.seq if time.time() - self.seq_at <= WITH_FORM else self.seq + 1
+        self.slides = [(seq, slide) for seq, slide in self.slides if seq >= self.min_seq]
+        if self.talk:
+            self.talk.heard = []
 
     def load_slide(self, seq, page, key):
         try:
@@ -127,6 +140,8 @@ class Game:
         if (key or "").endswith("_answer"):
             return  # the announced answer: logged for scoring, never shown to the model as a question
         with self.lock:
+            if seq < self.min_seq:
+                return  # it finished loading after a newer question's form opened
             self.slides.append((seq, slide))
             self.slides.sort(key=lambda s: s[0])
             del self.slides[:-KEEP_SLIDES]
