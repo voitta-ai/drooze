@@ -491,7 +491,7 @@ class Game:
                 logging.warning("zoom: %s", e)
 
 
-def main():
+def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--observe", action="store_true", help="never save anything to the site; only log answers")
     p.add_argument("--zoom", action="store_true", help="drive the Zoom client: accept breakout rooms, stay muted")
@@ -519,7 +519,11 @@ def main():
     p.add_argument("--reveal-at", type=int, default=80, help="Разоблачение: answer before the last clue at this confidence (default: %(default)s)")
     p.add_argument("--stake-from", type=int, default=60,
                    help="Момент истины: stake above the minimum only from this confidence, at most half the range (default: %(default)s)")
-    args = p.parse_args()
+    return p
+
+
+def main():
+    args = parser().parse_args()
 
     load_dotenv(os.path.join(ROOT, ".env"))
     if args.banter:

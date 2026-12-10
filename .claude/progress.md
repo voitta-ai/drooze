@@ -225,6 +225,17 @@ PRs #26-#43 (issues #21, #15, #19, #8, #10, #11, #12, #13, #20, #3, #9, plus her
 - #42: a Разоблачение answer can change within its clue and is final once the next clue opens.
 - #9: rewordings are not re-saved; Выбор and Аукцион count saves per question.
 - Open: #37 (names: only people actually in the call).
+- #25 `--record`: the meeting-window crop and the audio track (unchecked without a live meeting).
+- #17: stop operationbi's capture service once (`~/g/git.debedb/operationbi/capture/capturectl stop`) so
+  play.sh starts the in-repo `capture/`.
+- #54: after the game, `calibrate` prints the answers the host announced aloud (`heard.announced`).
+
+Later in the round: #50 README rewrite, #53/#55 calibrate grades what was saved (or would have been, with
+--observe), #18 replay (`python -m evening.replay games/<date>-evening --from HH:MM --to HH:MM`) and the
+decision-model rater `evening/rate.py` (not in the game path; #4). Skipped by Gregory: #5, #2. Blocked: #1
+(no Russian on-device speech on the dev Mac, Xcode SDK too old), #37 (needs a live call to read the
+participants panel). Open for review: #49 (fair play). `games/2026-12-08-evening/key.json` is a draft from
+the host's remarks; `key.notes.md` next to it says where each entry came from.
 
 ## Next game only
 
