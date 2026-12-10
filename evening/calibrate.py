@@ -2,7 +2,8 @@
 
     .venv/bin/python -m evening.calibrate games/2026-12-08-evening
 
-Reads <game>/events.jsonl (her last answer to each form, with its confidence) and grades it against
+Reads <game>/events.jsonl (for each form, the answer behind its last successful save, with its
+confidence: what the site held, not later re-fills or answers that came too late) and grades it against
 <game>/key.json, filled in by hand. The answer slides the site pushed (keys ending _answer) are printed
 as hints for filling it in, not used to grade: «Пишущая машинка» against «о печатных машинках» takes a
 person. Keyed by form, as in the log:
@@ -45,12 +46,14 @@ def round_of(form):
 
 
 def main(game):
-    answers, slides = {}, {}
+    answers, slides, latest = {}, {}, {}
     with open(os.path.join(game, "events.jsonl")) as f:
         for line in f:
             e = json.loads(line)
             if e["event"] == "answer":
-                answers[e["form"]] = e  # the last answer to each form is the one that counts
+                latest[e["form"]] = e
+            elif e["event"] == "commit" and e["form"] in latest:
+                answers[e["form"]] = latest[e["form"]]  # a save follows the answer it carries
             elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
                 slides[e["key"][:-len("_answer")]] = " ".join(x for x in (e.get("title"), e.get("text")) if x)
     path = os.path.join(game, "key.json")
