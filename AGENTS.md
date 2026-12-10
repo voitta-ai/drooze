@@ -1,0 +1,49 @@
+# Working in drooze
+
+Agents that play quiz games on Zoom as their own disclosed AI team: `drooze/` (Др. Уз, «Что? Где? Когда?»)
+and `evening/` (Сыроежкина, «Вечерний Зум» on its game site). The README covers setup, running and layout;
+`.claude/progress.md` is the running handoff (state, guardrails, what is next). Read both before changing
+behaviour.
+
+## Git
+
+- The repo directory stays on `master`. Every branch gets its own worktree in the sibling
+  `../drooze.worktrees/<branch>/` (absolute path to `git worktree add`).
+- Commit and push to the branch as often as useful. Never push to `master` directly: open a PR, and Gregory
+  decides whether to test from the branch or merge.
+- The tag `evening-2026-12-08` marks the build and rules the 2026-12-08 game ran on, and the public writeup
+  links it. Do not move or delete it, even when the files it points at are edited later.
+- The repo is public (GPL-3.0). Nothing goes into a commit, tag, issue or PR that should not be public:
+  keys, meeting links or IDs, passcodes, team logins, game logs.
+
+## Secrets and configuration
+
+- `.env` (gitignored) holds settings; `.env.example` lists them. Keys are referenced as `${NAME}` from the
+  environment, never written into `.env` or any file. Load `~/.bash_profile` before running.
+- Zoom meeting values and the team login live in `.env` only. The game meeting is for games; tests use
+  `ZOOM_TEST_MEETING` (`evening/play.sh test`).
+- Game logs go under `games/` (gitignored) and stay out of commits.
+
+## Conduct the code must keep
+
+- The agent says it is an AI and never claims to be a person. Who is told, and when, is decided per game
+  and recorded in `.claude/progress.md`.
+- The answering model has no tools and no search.
+- Game sites: send only login and the team's own forms, with the team's own id, within the round's rules,
+  rate-limited, with the `EZ_SUBMIT=off` kill switch. These checks live in code (`Site.post`,
+  `Game.out_of_rules`); keep them there when changing the site code.
+- Do not probe a game site's weaknesses and do not publish them. If one comes up, it goes to the organizer
+  privately first, worded as a hypothesis for them to check.
+- Do not test against a live game: use `--observe` and the test meeting.
+
+## Running
+
+- Needs a Mac left alone while it plays (clicks and typing go to the front app), Zoom signed out, and
+  memory to spare. The capture service still comes from debedb/operationbi (see the README).
+- `evening/play.sh test --observe` before `evening/play.sh game`.
+
+## Code
+
+- No tests unless asked.
+- `drooze/` and `evening/` stay separate until it is clear what the game styles share; `evening` borrows
+  only `drooze.zoom`.
