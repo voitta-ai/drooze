@@ -13,56 +13,12 @@ import urllib.error
 import urllib.request
 import wave
 
+from . import prompt
 from .ears import RATE
 
-LISTEN_PROMPT = """This is the latest sound of a Russian-language «Что? Где? Когда?» style quiz played over Zoom, up to now.
-A host reads questions out loud; teams then get about a minute to think.
-
-Report the LAST question the host has read out, if its answer has not been announced yet.
-- question: the question exactly as read, in its original language, complete. Keep the framing words:
-  if the host asks «правда ли, что ...», «верно ли, что ...», the question must start with those words.
-  If it is a chain of clues to one answer, give every clue heard so far, numbered, in one text.
-  Empty string if no question has been read out, or the last one's answer has already been announced.
-- kind: "open", "true_false" (правда или нет), "choice" (answer options were read), "clues" (a chain of
-  clues to one answer), or "none" when question is empty.
-- choices: the answer options for "choice", otherwise an empty list.
-- complete: true if the host has finished reading it (said «время», «минута», moved on, or went silent).
-- same_as_current: true if it is the same question as CURRENT QUESTION below (maybe heard more fully now).
-  When true, return the fuller of the two texts as question.
-- answer_announced: true if the host has announced the correct answer to CURRENT QUESTION.
-Ignore players talking, scores and banter.
-
-CURRENT QUESTION:
-"""
-
-ANSWER_PROMPT = """Ты — Доктор Уз, сильный игрок в «Что? Где? Когда?». Вопрос ниже ведущий прочитал вслух.
-Скриншот показывает экран в этот момент: на нём может быть картинка или текст вопроса, а может быть
-что-то постороннее — тогда не обращай на него внимания.
-
-Ищи авторскую логику: игру слов, замены («ИКС», «АЛЬФА», «ОН»), подсказку в формулировке; из
-правдоподобного и остроумного ответа автор обычно загадал остроумный.
-
-Отвечай по-русски, даже если вопрос звучит иначе.
-- answer: сам ответ, в той форме, в какой его сдают: слово, имя или короткая фраза, без пояснений.
-  Тип «правда или нет»: ровно «правда» или «неправда». Тип «выбор»: один из вариантов, дословно.
-- reason: одно предложение, почему.
-- confidence: число от 0 до 100.
-
-Тип вопроса: {kind}
-Вопрос:
-{question}
-"""
-
-HOST_PROMPT = """This is the sound of a Zoom quiz game right after a new participant, an AI agent called «Доктор Уз»,
-said (in Russian) that it is an AI agent, here by invitation of Grisha, playing as its own one-member team,
-and asked how and where to submit answers. Report what the host (or anyone answering for the host) replied.
-- replied: true if someone answered the agent.
-- allowed: "yes", "no" or "unclear" - whether the agent may play.
-- channel: how answers are to be submitted: "chat_to_host" (private Zoom chat message to the host),
-  "chat_to_everyone", "speak" (say it out loud when asked), "form" (a web form or another app), or "unclear".
-- when: when answers are due, in the host's words, translated to English; empty if not said.
-- summary: one or two sentences, in English, of what was said to the agent.
-"""
+LISTEN_PROMPT = prompt.load(__file__, "listen")
+ANSWER_PROMPT = prompt.load(__file__, "answer")
+HOST_PROMPT = prompt.load(__file__, "host")
 
 
 def schema(name, properties):
