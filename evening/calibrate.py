@@ -4,9 +4,9 @@
 
 Reads <game>/events.jsonl (for each form, the answer behind its last successful save, with its
 confidence: what the site held, not later re-fills or answers that came too late) and grades it against
-<game>/key.json, filled in by hand. The answer slides the site pushed (keys ending _answer) are printed
-as hints for filling it in, not used to grade: «Пишущая машинка» against «о печатных машинках» takes a
-person. Keyed by form, as in the log:
+<game>/key.json, filled in by hand. The answer slides the site pushed (keys ending _answer) and the
+answers the host announced aloud, as the listener heard them, are printed as hints for filling it in, not
+used to grade: «Пишущая машинка» against «о печатных машинках» takes a person. Keyed by form, as in the log:
     {"pref::4": "печатная машинка|пишущая машинка",   # accepted answers, | between them
      "pref::2": true,                                   # or a verdict: was her answer right
      "choice1::1": ["C", "D", "A", "B", "C"],           # one per question in Выбор and Аукцион
@@ -46,7 +46,7 @@ def round_of(form):
 
 
 def main(game):
-    answers, slides, latest = {}, {}, {}
+    answers, slides, latest, hints = {}, {}, {}, []
     with open(os.path.join(game, "events.jsonl")) as f:
         for line in f:
             e = json.loads(line)
@@ -54,12 +54,16 @@ def main(game):
                 latest[e["form"]] = e
             elif e["event"] == "commit" and e["form"] in latest:
                 answers[e["form"]] = latest[e["form"]]  # a save follows the answer it carries
+            elif e["event"] == "heard" and (e.get("announced") or "").strip():
+                hints.append(f"host at {e['at'][11:16]}: {e['announced'].strip()}")
             elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
                 slides[e["key"][:-len("_answer")]] = " ".join(x for x in (e.get("title"), e.get("text")) if x)
     path = os.path.join(game, "key.json")
     key = json.load(open(path)) if os.path.exists(path) else {}
     for page, text in slides.items():
         print(f"answer slide {page}: {text}")
+    for hint in hints:
+        print(hint)
 
     graded = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))  # round -> band -> [n, right, confidence sum]
     ungraded = defaultdict(int)

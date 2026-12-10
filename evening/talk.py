@@ -51,7 +51,8 @@ HEAR_PROMPT = prompt.load(__file__, "hear").replace("{world}", prompt.load(__fil
 HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"},
                                "by_name": {"type": "boolean"}, "follow_up": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
-                               "reply": brain.STR, "new_facts": brain.STR})
+                               "reply": brain.STR, "new_facts": brain.STR,
+                               "announced": brain.STR})
 MEMORY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games", "world.md")
 # What she has told about her world beyond world.md, kept across games on this Mac (games/ is not committed).
 
@@ -212,7 +213,7 @@ class Talk:
             got["addressed"] = got["by_name"] or (got["follow_up"] and self.spoken and time.time() - self.spoken < FOLLOW_UP)
             if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
                 self.reply, self.reply_facts, self.cued = got["reply"].strip(), got["new_facts"].strip(), time.time()
-            if said or got["addressed"] or got["said_to_her"]:
+            if said or got["addressed"] or got["said_to_her"] or got["announced"].strip():  # announced: log only, for the key
                 self.game.record("heard", **got)
             else:
                 logging.info("heard nothing for her (%.1f s)", time.time() - last_at)
