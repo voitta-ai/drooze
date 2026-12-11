@@ -164,7 +164,7 @@ class Chgk:
         if answer:
             from drooze import zoom
 
-            sent = zoom.chat(f"{self.count}. Ответ: {answer}")
+            sent = zoom.chat(f"{q['form'].rsplit(':', 1)[1]}. Ответ: {answer}")
             self.game.record("chat_answer", form=q["form"], sent=sent, after=outcome)
         with self.lock:
             if self.q is q:
