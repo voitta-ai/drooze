@@ -6,7 +6,7 @@ her reasoning aloud, as a team discusses during the minute, and gives the answer
 aloud, and to the host in private chat as a record. Her answer is frozen once given or once the minute is over;
 nothing heard later changes it. While a question is in play the small talk of talk.py keeps quiet.
 
-The log uses the site's event names (answer, commit with form chgk::<n>), so the summary after the game works
+The log uses the site's event names (answer, commit with form chgk:<start HHMM>:<n>), so the summary after the game works
 as it does for a site game. When the host says the game is over she may talk about it.
 """
 
@@ -48,6 +48,7 @@ class Chgk:
         self.lock = threading.Lock()
         self.q = None  # the question in play
         self.count = 0
+        self.run = time.strftime("%H%M")  # a restart (another round) does not reuse the first one's names
 
     def heard(self):
         t = self.talk
@@ -98,7 +99,7 @@ class Chgk:
                     self.game.record("question", form=q["form"], text=text, complete=bool(q["complete_at"]))
             elif not (q and text == q["text"]):
                 self.count += 1
-                q = self.q = {"form": f"chgk::{self.count}", "text": text, "kind": got["kind"], "complete_at": None,
+                q = self.q = {"form": f"chgk:{self.run}:{self.count}", "text": text, "kind": got["kind"], "complete_at": None,
                               "answer": None, "answering": False, "given": False, "closed": False}
                 with self.game.lock:
                     self.game.played = True
@@ -163,7 +164,7 @@ class Chgk:
         if answer:
             from drooze import zoom
 
-            sent = zoom.chat(f"{q['form'].split('::')[1]}. Ответ: {answer}")
+            sent = zoom.chat(f"{q['form'].rsplit(':', 1)[1]}. Ответ: {answer}")
             self.game.record("chat_answer", form=q["form"], sent=sent, after=outcome)
         with self.lock:
             if self.q is q:
