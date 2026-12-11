@@ -1,9 +1,9 @@
 """Which techniques in associations.md pull their weight: each one left out, on the questions it targets.
 
-    .venv/bin/python -m evening.ablate SET.jsonl [SET.jsonl ...] [--runs 5] [--workers 10] [--only 2 5]
+    .venv/bin/python -m evening.ablate SET.jsonl [SET.jsonl ...] [--runs 4] [--workers 10] [--only 2 5]
 
 1. Tag. Each question (text, authors' answer and comment) goes to the judge's model with the numbered techniques:
-   which of them would have led a player to the answer? A "which word did we change" question is tagged with the
+   which one or two decide it? A "which word did we change" question is tagged with the
    technique for it by its wording. Tags are made before any answer is seen and kept in tags.json.
 2. Answer. The full guidance answers every tagged question; for each technique, the guidance without that one
    line answers the questions tagged with it. Same runs for both, so each question is compared with itself.
@@ -11,6 +11,9 @@
    The technique helps if the sum of d is positive and a two-sided sign test over the questions where d != 0
    gives p < 0.05; hurts if negative with the same p; otherwise this sample can't tell. Wrong answers at 80 and
    above (the doubling threshold) are counted per arm.
+
+Answers come from the claude rung only (ANSWER_RUNGS, unless set): a fallback model would mix two players in one
+comparison. A failed answer is counted as not right and reported; a run with failures should be redone.
 
 Writes games/ablate-<time>/ (tags.json, results.jsonl, report.md). The report holds no question text or answer,
 so it can be published.
@@ -42,12 +45,12 @@ def tag(q, tech):
     listing = "\n".join(f"{i}. {t[2:]}" for i, t in enumerate(tech, 1))
     text = ("Вот приёмы, которые помогают игроку «Что? Где? Когда?» найти ответ:\n" + listing +
             f"\n\nВопрос: {slides[0]['text']}\nАвторский ответ: {k['answer']}\nКомментарий автора: {k['comment']}\n\n"
-            "Какие из этих приёмов прямо вели бы к этому ответу? Укажи номера только тех, что явно применимы; "
-            "если ни один, верни пустой список.")
+            "Какой приём решает этот вопрос: без него игрок до ответа не дошёл бы? Назови один, самое большее два "
+            "номера; если ни один не решает, верни пустой список.")
     url, model, key = brain.need_env("LISTEN_URL", "LISTEN_MODEL", "LISTEN_API_KEY")
     for attempt in range(3):
         try:
-            got = {n for n in brain.openai_chat(url, key, model, text, [], TAGS, 60)["techniques"] if 1 <= n <= len(tech)}
+            got = {n for n in brain.openai_chat(url, key, model, text, [], TAGS, 60)["techniques"][:2] if 1 <= n <= len(tech)}
             break
         except Exception:
             if attempt == 2:
@@ -69,18 +72,23 @@ def sign_p(up, down):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("sets", nargs="+")
-    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--runs", type=int, default=4)
     p.add_argument("--workers", type=int, default=10)
     p.add_argument("--only", type=int, nargs="+", help="ablate only these techniques (1-based)")
+    p.add_argument("--tags", help="reuse the tags.json of an earlier run")
     args = p.parse_args()
     load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
+    os.environ.setdefault("ANSWER_RUNGS", "claude")
 
     questions = [(f"{os.path.basename(s)[:-6]} {q[0]}",) + q[1:] for s in args.sets for q in practice.set_questions(s)]
     tech, full = techniques(), brain.ASSOCIATIONS
     out = os.path.join("games", f"ablate-{time.strftime('%Y%m%d-%H%M%S')}")
     os.makedirs(out)
-    with ThreadPoolExecutor(args.workers) as pool:
-        tags = dict(zip([q[0] for q in questions], pool.map(lambda q: tag(q, tech), questions)))
+    if args.tags:
+        tags = json.load(open(args.tags))
+    else:
+        with ThreadPoolExecutor(args.workers) as pool:
+            tags = dict(zip([q[0] for q in questions], pool.map(lambda q: tag(q, tech), questions)))
     json.dump(tags, open(os.path.join(out, "tags.json"), "w"), ensure_ascii=False, indent=1)
     which = args.only or range(1, len(tech) + 1)
     targeted = {i: [q for q in questions if i in tags[q[0]]] for i in which}
