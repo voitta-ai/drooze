@@ -17,6 +17,7 @@ capture service, and answer with language models that have no tools and no searc
 - [Run evening](#run-evening)
   - [Before the first run on a Mac](#before-the-first-run-on-a-mac)
   - [Each run](#each-run)
+  - [The capture service](#the-capture-service)
   - [Options](#options)
 - [How evening plays](#how-evening-plays)
   - [Answers](#answers)
@@ -85,6 +86,28 @@ once the call is quiet, and when you speak to her ("Сыроежкина, как
 
 The team login is `EZ_USER` / `EZ_PASSWORD` in `.env`, read again every few seconds: add them when the
 host hands them out. Until then, and always with `--observe`, answers are only logged.
+
+### The capture service
+
+Her ears and eyes: `capture/capture.py`, a local HTTP server on port 8765 that serves the system audio
+(`/audio`, 16 kHz mono PCM, from the `sysaudio` helper) and the screen (`/frame.jpg`, `/stream`).
+`play.sh` starts it when nothing answers on the port; it keeps running after the agent stops.
+
+```
+capture/capturectl start --host 127.0.0.1   # what play.sh runs; builds sysaudio on first start
+capture/capturectl status                   # running (pid), and its URL
+capture/capturectl stop
+```
+
+- It runs as a launchd job (not at login), restarted if it exits; output goes to `capture/capture.log`.
+- launchd runs the framework's `Python.app`, so the permission to grant is Screen & System Audio Recording
+  for "Python", not for the terminal; without it she neither sees nor hears the call.
+- Open `http://127.0.0.1:8765/` to see what she sees. If `/audio` answers 404, `sysaudio` did not build:
+  `xcode-select --install`, then stop and start the service.
+- One capture service per Mac: if another checkout's copy holds port 8765, `play.sh` uses it as is.
+  Stop that one first (its own `capturectl stop`) so this checkout's code is what she hears through.
+- `--transcribe` builds `capture/transcribe.swift` on its first run; that needs Command Line Tools for
+  Xcode 26 (see `evening/transcript.py`).
 
 ### Options
 
