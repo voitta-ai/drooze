@@ -91,6 +91,7 @@ host hands them out. Until then, and always with `--observe`, answers are only l
 | Option | What it does |
 |---|---|
 | `--observe` | never save to the site; only log answers |
+| `--chgk` | a ЧГК game read aloud in the call, no site (`evening/chgk.py`): she reads her reasoning aloud during the minute, gives the answer aloud when the host asks for it and sends it to the host in private chat (implies `--banter`) |
 | `--test` | join `ZOOM_TEST_MEETING`, never the game's (`play.sh test` passes it) |
 | `--chat-intro` | introduce her to the host by private Zoom chat |
 | `--team-name NAME` | with `--chat-intro`, ask the host to name her team so (one game's request) |

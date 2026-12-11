@@ -46,4 +46,5 @@ behaviour.
 
 - No tests unless asked.
 - `drooze/` and `evening/` stay separate until it is clear what the game styles share; `evening` borrows
-  only `drooze.zoom`.
+  drooze's Zoom, ears, voice and prompt helpers, and in ЧГК mode (`evening/chgk.py`) its model-call helpers.
+  One engine with personas and modes is #67, for later.

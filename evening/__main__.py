@@ -36,6 +36,12 @@ CHAT_INTRO = (
     "Чат я не читаю: если что-то нужно, скажите, пожалуйста, Грише. Вероятность того, что игра мне понравится, "
     "оцениваю как высокую."
 )
+# ЧГК mode (--chgk): no site; she answers aloud when called, and to the host in this chat as a record.
+CHAT_INTRO_CHGK = (
+    f"Добрый вечер. Я {SPOKEN_NAME}, ИИ-агент, то есть не человек, хотя очень стараюсь. Играю отдельной командой "
+    "из одного участника, по приглашению Гриши. Во время минуты рассуждаю вслух, а ответ скажу, когда вы меня "
+    "спросите, и продублирую вам сюда, в личный чат. Чат я не читаю: если что-то нужно, скажите, пожалуйста, Грише."
+)
 EXCHANGE_BETS = [100, 300, 500, 700, 1000]
 TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
               "sprint_final_tab", "sprint_mini_tab"}
@@ -481,7 +487,7 @@ class Game:
                         self.record("recording_stopped", file=self.recorder.stop())
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
                     tries += 1
-                    intro = CHAT_INTRO
+                    intro = CHAT_INTRO_CHGK if self.args.chgk else CHAT_INTRO
                     if self.args.team_name:  # a request for this game only, passed on the command line
                         intro += f" Если можно, назовите, пожалуйста, мою команду «{self.args.team_name}»."
                     sent = zoom.chat(intro)
@@ -494,6 +500,8 @@ class Game:
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--observe", action="store_true", help="never save anything to the site; only log answers")
+    p.add_argument("--chgk", action="store_true",
+                   help="a ЧГК game read aloud in the call, no site: reason aloud, answer when called (implies --banter)")
     p.add_argument("--zoom", action="store_true", help="drive the Zoom client: accept breakout rooms, stay muted")
     p.add_argument("--zoom-host", help="host of the meeting link, such as us02web.zoom.us; default: ZOOM_HOST from .env")
     p.add_argument("--meeting", help="meeting ID to join (implies --zoom); default: ZOOM_MEETING from .env when --zoom is given")
@@ -528,6 +536,8 @@ def main():
     args = parser().parse_args()
 
     load_dotenv(os.path.join(ROOT, ".env"))
+    if args.chgk:
+        args.banter = True
     if args.banter:
         args.listen = args.zoom = True
     # A test never falls back to the game's meeting: its settings come only from the ZOOM_TEST_ names.
@@ -559,6 +569,13 @@ def main():
             threading.Thread(target=game.talk.talk, daemon=True).start()
     if args.zoom or args.meeting:
         threading.Thread(target=game.zoom, daemon=True).start()
+    if args.chgk:  # no site at all: no login, no connection
+        from .chgk import Chgk
+
+        game.record("started", mode="chgk")
+        threading.Thread(target=Chgk(game, game.talk).listen, daemon=True).start()
+        while True:
+            time.sleep(60)
     threading.Thread(target=game.watch_login, daemon=True).start()
     threading.Thread(target=game.work, daemon=True).start()
     game.site.connect()
