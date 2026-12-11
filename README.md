@@ -21,6 +21,7 @@ capture service, and answer with language models that have no tools and no searc
 - [How evening plays](#how-evening-plays)
   - [Answers](#answers)
   - [Guardrails](#guardrails)
+  - [Fair play for a model player](#fair-play-for-a-model-player)
   - [Сыроежкина in the call](#сыроежкина-in-the-call)
 - [After a game](#after-a-game)
 - [Run Др. Уз](#run-др-уз)
@@ -128,6 +129,42 @@ The host asked that the agent not break the site or interfere with the game, so,
 - `EZ_SUBMIT=off` in `.env` stops every save within seconds, while the agent keeps logging.
 
 No game site is probed for weaknesses. If one comes up, it goes to the organiser privately first.
+
+### Fair play for a model player
+
+A human player brings what they remember and the associations a life gives them; nobody at the table looks
+anything up. She is held to the same line:
+
+- **Her knowledge is her memory.** What the model learned before the game counts as a player's memory, gaps
+  and false memories included. During a game nothing is looked up: no web search, no tools, no retrieval,
+  for every model in the waterfall (enforced in `evening/brain.py`, not only asked for).
+- **She sees what a team sees.** Only the slides the site pushes to every team and what is said aloud in the
+  call. Answer slides are logged for scoring and never shown to the answering model.
+- **Associations are hers, not borrowed.** A model's leaps come from patterns in what it read, a person's
+  from what they lived; neither is a lookup, so both are fair. We do not add search or a hidden helper to
+  make her leaps look more human; if her associations are flatter than a team's, that is part of the game.
+- **She trains between games, as a team does.** After each game, a practice session on past questions
+  (`evening/practice.py`) shows where her leaps fell short. It uses published packs she cannot have
+  read, because they came out after her models were trained. Two things turn practice into
+  technique:
+  - the session itself, which compares her answers with the authors';
+  - a human trainer (Gregory), who reads a sample of her misses with her reasoning and writes down what
+    a coach would tell a player.
+
+  What she learns goes into `evening/prompts/associations.md` as technique only: how such questions
+  are built and where to look for the twist. It never holds a question, an answer or a fact taken from
+  a past game. Those would be notes brought to the table, which is retrieval, not memory. The trainer
+  coaches between games only; during a game nobody helps her.
+- **How she plays is never hidden from the host.** The host knows she is an AI and how she plays; asked in
+  the call whether she searched, she answers truthfully.
+
+From 2026-12-08: on Преферанс 4 she wrote «сам эпизод с альбомом Джоплин я точно не помню, поэтому ответ
+основан на подсказке про завод» and reasoned from the closing-factory clue to «пишущая машинка», the way a
+player works from the one fact they have. Asked after the game whether she had used the internet, she said
+the probability was «ровно ноль целых ноль десятых процента», which was true.
+
+Open: answering with several models and a judge (#5) is closer to a team conferring than to one player
+remembering. Whether that is still fair for a one-member team is undecided.
 
 ### Сыроежкина in the call
 
