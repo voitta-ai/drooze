@@ -72,9 +72,12 @@ meeting in Zoom too. The Mac must be left alone while she plays: clicks and typi
    cannot be in two meetings, and a host on the same Mac pulls her into the host's meeting.
 3. Sound. The agent sets Zoom's microphone to "BlackHole 2ch" and its speaker to "MacBook Pro Speakers"
    (`MIC` and `SPEAKER` in `drooze/zoom.py`; change `SPEAKER` on a Mac whose speakers have another name).
-   Audio MIDI Setup needs nothing more. A Multi-Output Device that includes BlackHole must not be the
-   system output or Zoom's speaker: the call would be fed back into her microphone. BlackHole appears
-   once installed; if it does not, restart the Mac (or `sudo killall coreaudiod`).
+   Her own speech needs nothing more: `say` plays straight into BlackHole. To send this Mac's other sound
+   into the call as well (a clip, a sound effect), make a Multi-Output Device in Audio MIDI Setup with
+   BlackHole 2ch (clock source) and the speakers (drift correction on), and make it the system output.
+   Zoom's speaker must stay the speakers, never the Multi-Output Device or "Same as System": the call
+   would be fed back into her microphone. BlackHole appears once installed; if it does not, restart the
+   Mac (or `sudo killall coreaudiod`).
 4. Her camera. Set `OBS_WS_PASSWORD` in `.env` (any password: the agent uses it to switch OBS to the
    talking clip while she speaks), quit OBS, then run `.venv/bin/python -m evening.make_avatar obs` once.
    It creates the OBS profile and scene collection `Syroezhkina` (the idle `evening/avatar/loop.mp4` and
