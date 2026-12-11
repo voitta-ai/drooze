@@ -32,11 +32,15 @@ capture service, and answer with language models that have no tools and no searc
 
 Needs:
 
-- macOS with the Zoom desktop client, signed out, and `cliclick` (`brew install cliclick`).
-- BlackHole 2ch: her speech is played into it and Zoom uses it as the microphone.
+- macOS with the Zoom desktop client (`brew install --cask zoom`), signed out, and `cliclick`
+  (`brew install cliclick`).
+- BlackHole 2ch (`brew install --cask blackhole-2ch`): her speech is played into it and Zoom uses it as the
+  microphone.
+- The Russian voice Milena: System Settings → Accessibility → Spoken Content → System voice → Manage
+  Voices → Russian → Milena. `say -v '?' | grep Milena` should list it.
 - The Xcode Command Line Tools, to build the capture service's `sysaudio` helper (`capture/capturectl` builds
   it on first start), and `ffmpeg` for `--record`.
-- OBS, for her camera (evening).
+- OBS (`brew install --cask obs`), for her camera (evening).
 - Accessibility and Screen & System Audio Recording permissions for the terminal that starts the agent.
 
 ```
@@ -66,16 +70,24 @@ meeting in Zoom too. The Mac must be left alone while she plays: clicks and typi
    Settings → Privacy & Security), and BlackHole 2ch must be installed.
 2. Zoom on this Mac is hers alone and signed out: host test meetings from another device. One Zoom app
    cannot be in two meetings, and a host on the same Mac pulls her into the host's meeting.
-3. Run `.venv/bin/python evening/make_avatar.py obs` once to create the OBS profile and scene `Syroezhkina`
-   (the looping `evening/avatar/loop.mp4`).
-4. Approve the OBS Virtual Camera: start OBS, click Start Virtual Camera, allow it in System Settings →
+3. Sound. The agent sets Zoom's microphone to "BlackHole 2ch" and its speaker to "MacBook Pro Speakers"
+   (`MIC` and `SPEAKER` in `drooze/zoom.py`; change `SPEAKER` on a Mac whose speakers have another name).
+   Audio MIDI Setup needs nothing more. A Multi-Output Device that includes BlackHole must not be the
+   system output or Zoom's speaker: the call would be fed back into her microphone. BlackHole appears
+   once installed; if it does not, restart the Mac (or `sudo killall coreaudiod`).
+4. Her camera. Set `OBS_WS_PASSWORD` in `.env` (any password: the agent uses it to switch OBS to the
+   talking clip while she speaks), quit OBS, then run `.venv/bin/python -m evening.make_avatar obs` once.
+   It creates the OBS profile and scene collection `Syroezhkina` (the idle `evening/avatar/loop.mp4` and
+   the talking `talk.mp4`, both committed) and turns on OBS's WebSocket server with that password. The
+   other `make_avatar` steps remake the pictures and are not needed for a run.
+5. Approve the OBS Virtual Camera: start OBS, click Start Virtual Camera, allow it in System Settings →
    General → Login Items & Extensions. `systemextensionsctl list` should show it `[activated enabled]`
    and `system_profiler SPCameraDataType` should list "OBS Virtual Camera". (The "Media Extension"
    switch on OBS's row there may stay off; the camera does not need it.)
-5. Quit and reopen Zoom (it lists cameras only at launch), then Settings → Video & effects → Camera:
+6. Quit and reopen Zoom (it lists cameras only at launch), then Settings → Video & effects → Camera:
    choose "OBS Virtual Camera" and check that the preview shows her portrait. If it shows the FaceTime
    camera, do not run with `--camera`: she would show this Mac's camera under her name.
-6. Set `ZOOM_*` and `ZOOM_TEST_*` in `.env` (see `.env.example`); the test meeting must not be the game's.
+7. Set `ZOOM_*` and `ZOOM_TEST_*` in `.env` (see `.env.example`); the test meeting must not be the game's.
 
 ### Each run
 
