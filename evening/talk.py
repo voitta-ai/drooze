@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import urllib.request
 import wave
@@ -128,6 +129,7 @@ class Talk:
         self.lines = 0
         self.said = []  # her replies so far, newest last
         self.zoom_where = None
+        self.voice = threading.Lock()  # one line at a time: small talk and, in ЧГК mode, reasoning and answers
 
     def notes(self):
         """The host's recent words, as one pseudo-slide for the answering model; None if nothing was said."""
@@ -279,6 +281,19 @@ class Talk:
         zoom.set_muted(True)
         return "spoke" if done else "failed"
 
+    def say(self, line, wait=10):
+        """Say a line that is not small talk (ЧГК mode: her reasoning, her answer): once the call is quiet, or after
+        wait seconds, never over another of her lines."""
+        waited = time.time()
+        while not self.ears.quiet(PAUSE) and time.time() - waited < wait:
+            time.sleep(0.2)
+        with self.voice:
+            outcome = self.speak(line)
+            if outcome == "spoke":
+                self.heard_from = self.ears.now()
+            self.spoken = time.time()
+        return outcome
+
     def talk(self):
         while True:
             time.sleep(1)
@@ -292,8 +307,9 @@ class Talk:
                     self.game.record("speak", text=reply, outcome="claimed_human")
                     reply = DODGE
                 line = reply + (" " + DELAY_NOTE if self.replies == 0 else "")
-            self.spoken = time.time()
-            outcome = self.speak(line)
+            with self.voice:
+                self.spoken = time.time()
+                outcome = self.speak(line)
             self.game.record("speak", text=line, outcome=outcome)
             if outcome == "spoke":
                 self.heard_from = self.ears.now()

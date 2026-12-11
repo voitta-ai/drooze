@@ -246,6 +246,19 @@ the host's remarks; `key.notes.md` next to it says where each entry came from.
 `--pref-order 5` (was 4; would have earned +500 on 2026-12-08) and `--double-at 80` (was 90). Rerun
 `evening.bets` after each game with a filled key.json to check them.
 
+## ЧГК mode (2026-12-10, for #63)
+
+`evening/play.sh test --chgk`: Gregory hosts a ЧГК-format game in the test meeting, with no site. She hears
+each question (listener prompt `evening/prompts/chgk_listen.md`), answers it with her usual answer path, reads
+her reasoning aloud during the minute (Gregory's choice: full reasoning, not just versions), and says her answer
+when the host calls on her, also sending it to the host by private chat. Who is told she is an AI: the host,
+by the ЧГК chat intro (`CHAT_INTRO_CHGK`); everyone in that call is in on it. Covers the talk items of #63;
+the site items (#6, #8, #9, #20, #42, #54) still need a «Вечерний Зум» game. Checked offline on a synthesized
+question (heard, answered «Компас» at 85, reasoning spoken, answer on call, chat). Not yet live.
+
+2026-12-08: the Аукцион bonus-entry breakage mentioned in the host's game report was not caused by her
+(Gregory has it from the host). Her bids were within the agreed cap.
+
 ## Next game only
 
 Ask the host, in her private chat intro, to name her team «Не надо ИИ»:
