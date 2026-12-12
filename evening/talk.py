@@ -40,6 +40,7 @@ HUMAN = re.compile(r"\bя\s+(?:же\s+|ведь\s+|тоже\s+)?(?:живой\s+
                    r"\bя\s+(?:же\s+|ведь\s+)?(?:живая|живой)\b", re.IGNORECASE)
 DODGE = "Вопрос философский. Папа в таких случаях советует спросить дядю Электроника."
 AFTER_FORM = 10  # seconds she keeps quiet after a form closes: the host is usually talking then
+WARM_UP = (3, 8)  # her replies so far: until the first, plain short answers; until the second, a little looser
 
 # Only the host is told she is an AI, and may announce her team; she dodges the question. No line says she is a person.
 SPOKEN_INTRO = "Привет, это Сыроежкина."  # said once on joining, without being spoken to
@@ -167,9 +168,15 @@ class Talk:
         known = "Уже прозвучали имена: " + ", ".join(self.names) + "." if self.names else ""
         told = remembered()
         memory = "Что она уже рассказывала о своём мире (тоже канон):\n" + told + "\n" if told else ""
-        recent = ""
+        if self.replies < WARM_UP[0]:  # people get to know her first: the stories come once the talk is going
+            recent = ("\nРазговор только начался: отвечай просто и коротко, одной фразой, только на то, что спросили; "
+                      "без историй, семьи, питомцев, путешествий, отсылок и процентов.")
+        elif self.replies < WARM_UP[1]:
+            recent = "\nРазговор понемногу завязывается: можно одну деталь к слову, но коротко, и не в каждой реплике."
+        else:
+            recent = ""
         if self.said:
-            recent = "\nЕё последние реплики: " + " / ".join(self.said[-3:]) + "."
+            recent += "\nЕё последние реплики: " + " / ".join(self.said[-3:]) + "."
             if not self.may_name_probability():
                 recent += " В следующей реплике не называй вероятностей и процентов."
         game = ""
