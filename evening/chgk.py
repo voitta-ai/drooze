@@ -1,8 +1,8 @@
 """ЧГК mode (--chgk): the host reads questions aloud in the Zoom call and there is no game site.
 
 She hears each question (the ЧГК listener, prompts/chgk_listen.md, on the call's sound or its transcript), and
-once it has been read in full answers it with the same answering model and prompt as on the site. Then she reads
-her reasoning aloud, as a team discusses during the minute, and gives the answer when the host asks for it:
+once it has been read in full answers it with the same answering model and prompt as on the site. With
+--reason-aloud she reads her reasoning out, as a team discusses during the minute; she gives the answer when the host asks for it:
 aloud, and to the host in private chat as a record. Her answer is frozen once given or once the minute is over;
 nothing heard later changes it. While a question is in play the small talk of talk.py keeps quiet.
 
@@ -198,7 +198,7 @@ class Chgk:
         if q["given"] or q["closed"] or not answer or (asked and answer == before) or got.get("confidence", 0) < SURE_ENOUGH:
             return  # silent: nothing to say, too late, or the same version again after a re-read
         reason = (got.get("reason") or "").strip()
-        if reason and self.game.args.reasoning == "aloud":
+        if reason and self.game.args.reason_aloud:
             line = f"{reason} Моя версия: {got.get('answer') or 'пока нет'}."
             self.say(line, "reasoning")
 
