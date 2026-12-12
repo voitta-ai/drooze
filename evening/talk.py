@@ -273,9 +273,11 @@ class Talk:
 
         from drooze import voice, zoom
 
-        zoom.set_muted(False)
+        unmuted = zoom.set_muted(False)
         time.sleep(0.8)  # the toolbar takes a moment to change, and Zoom drops the first syllable after an unmute
-        if zoom.muted() is not False:  # the host muted her, or unmuting needs the host's permission: stay silent
+        state = zoom.muted()
+        if state is not False:  # the host muted her, unmuting needs the host's permission, or the toolbar is not read
+            self.game.record("unmute_failed", set_ok=unmuted, state=state)  # which of these, to tell them apart
             zoom.set_muted(True)
             return "muted"
         camera(TALK_SCENE)
