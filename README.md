@@ -130,6 +130,8 @@ capture/capturectl stop
 |---|---|
 | `--observe` | never save to the site; only log answers |
 | `--chgk` | a ЧГК game read aloud in the call, no site (`evening/chgk.py`): she reads her reasoning aloud during the minute, gives the answer aloud when the host asks for it and sends it to the host in private chat (implies `--banter`) |
+| `--reasoning aloud\|silent` | with `--chgk`: read her reasoning out during the minute (default), or think silently and only answer when asked; the choice is in the log's `started` event and her chat intro |
+| `--slides` | with `--chgk`: the host shows questions on a shared screen; the screen goes to the answering model with each question. Without it she answers from what she heard only |
 | `--test` | join `ZOOM_TEST_MEETING`, never the game's (`play.sh test` passes it) |
 | `--chat-intro` | introduce her to the host by private Zoom chat |
 | `--team-name NAME` | with `--chat-intro`, ask the host to name her team so (one game's request) |
