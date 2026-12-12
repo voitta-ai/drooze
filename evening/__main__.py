@@ -479,8 +479,8 @@ class Game:
                     where = now
                     if self.talk:
                         self.talk.zoom_where = now
-                if self.recorder:  # before the first form opens, and after the game: not the game itself
-                    want = now in ("main", "room") and (not self.played or self.over is not None)
+                if self.recorder:  # before the first form opens, and after the game: not the game itself (ЧГК mode: all of it)
+                    want = now in ("main", "room") and (self.args.chgk or not self.played or self.over is not None)
                     if want and not self.recorder.proc:
                         self.record("recording", file=self.recorder.start("after" if self.played else "before"))
                     elif not want and self.recorder.proc:
@@ -511,7 +511,7 @@ def parser():
     p.add_argument("--name", default="Сыроежкина", help="Zoom display name (default: %(default)s)")
     p.add_argument("--chat-intro", action="store_true", help="introduce itself to the host by private Zoom chat")
     p.add_argument("--record", action="store_true",
-                   help="video of the Zoom window and call sound before the first form and after the game (ask the host first)")
+                   help="video of the Zoom window and call sound before the first form and after the game; in ЧГК mode, all of it (ask the host first)")
     p.add_argument("--team-name", help="with --chat-intro, ask the host to give her team this name (one game's request)")
     p.add_argument("--camera", action="store_true",
                    help="turn on Zoom's video once in (start OBS first: evening/make_avatar.py prints the command)")
