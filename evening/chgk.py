@@ -38,6 +38,8 @@ HEARD = ears_brain.schema("chgk_heard", {
 RULES = (QUIZ + " Ведущий читает вопрос вслух; у команды минута на обсуждение. Поле reason она прочитает вслух "
          "команде: пиши его от первого лица, в женском роде («я подумала», «я не уверена»), разговорно, "
          "без списков и скобок, и никогда не упоминай программы, модели, код или данные.")
+NO_SLIDES = (" Слайдов нет: вопрос только прочитан вслух, и перед тобой его запись на слух, возможно с ошибками "
+             "расслышивания. Не упоминай слайд или экран.")
 WINDOW = 120  # seconds of the call the listener hears at once
 STEP = 5  # seconds between listens while people talk
 MINUTE = 60  # after the question is read; her answer is frozen then
@@ -176,10 +178,10 @@ class Chgk:
         with self.lock:
             asked = q["asked"]
             text = q["asked"] = q["text"]
-        frame = self.talk.ears.frame()  # a picture on the shared screen goes with the question
+        frame = self.talk.ears.frame() if self.game.args.slides else None  # the shared screen, in games that use it
         slides = [slide(text, img=("image/jpeg", frame) if frame else None)]
         try:
-            got = brain.fill(self.game.model, RULES, "open", slides)
+            got = brain.fill(self.game.model, RULES + ("" if self.game.args.slides else NO_SLIDES), "open", slides)
         except Exception as e:
             logging.warning("chgk answering: %s", e)
             got = {"answer": "", "confidence": 0, "reason": ""}
@@ -196,7 +198,7 @@ class Chgk:
         if q["given"] or q["closed"] or not answer or (asked and answer == before) or got.get("confidence", 0) < SURE_ENOUGH:
             return  # silent: nothing to say, too late, or the same version again after a re-read
         reason = (got.get("reason") or "").strip()
-        if reason:
+        if reason and self.game.args.reasoning == "aloud":
             line = f"{reason} Моя версия: {got.get('answer') or 'пока нет'}."
             self.say(line, "reasoning")
 

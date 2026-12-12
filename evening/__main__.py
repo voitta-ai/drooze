@@ -39,9 +39,10 @@ CHAT_INTRO = (
 # ЧГК mode (--chgk): no site; she answers aloud when called, and to the host in this chat as a record.
 CHAT_INTRO_CHGK = (
     f"Добрый вечер. Я {SPOKEN_NAME}, ИИ-агент, то есть не человек, хотя очень стараюсь. Играю отдельной командой "
-    "из одного участника, по приглашению Гриши. Во время минуты рассуждаю вслух, а ответ скажу, когда вы меня "
+    "из одного участника, по приглашению Гриши. {reasoning}Ответ скажу, когда вы меня "
     "спросите, и продублирую вам сюда, в личный чат. Чат я не читаю: если что-то нужно, скажите, пожалуйста, Грише."
 )
+CHGK_REASONING = {"aloud": "Во время минуты рассуждаю вслух. ", "silent": "Во время минуты думаю молча. "}
 EXCHANGE_BETS = [100, 300, 500, 700, 1000]
 TEXT_FORMS = {"pref", "numbers", "moment", "reveal", "exchange", "genium", "genium_tab", "sprint", "sprint_tab",
               "sprint_final_tab", "sprint_mini_tab"}
@@ -487,7 +488,8 @@ class Game:
                         self.record("recording_stopped", file=self.recorder.stop())
                 if not introduced and now == "main":  # the host is not reachable from a breakout room
                     tries += 1
-                    intro = CHAT_INTRO_CHGK if self.args.chgk else CHAT_INTRO
+                    intro = (CHAT_INTRO_CHGK.replace("{reasoning}", CHGK_REASONING[self.args.reasoning])
+                             if self.args.chgk else CHAT_INTRO)
                     if self.args.team_name:  # a request for this game only, passed on the command line
                         intro += f" Если можно, назовите, пожалуйста, мою команду «{self.args.team_name}»."
                     sent = zoom.chat(intro)
@@ -502,6 +504,10 @@ def parser():
     p.add_argument("--observe", action="store_true", help="never save anything to the site; only log answers")
     p.add_argument("--chgk", action="store_true",
                    help="a ЧГК game read aloud in the call, no site: reason aloud, answer when called (implies --banter)")
+    p.add_argument("--reasoning", choices=["aloud", "silent"], default="aloud",
+                   help="with --chgk: read her reasoning out during the minute, or think silently (default: %(default)s)")
+    p.add_argument("--slides", action="store_true",
+                   help="with --chgk: the host shows questions on a shared screen; send it with each question")
     p.add_argument("--zoom", action="store_true", help="drive the Zoom client: accept breakout rooms, stay muted")
     p.add_argument("--zoom-host", help="host of the meeting link, such as us02web.zoom.us; default: ZOOM_HOST from .env")
     p.add_argument("--meeting", help="meeting ID to join (implies --zoom); default: ZOOM_MEETING from .env when --zoom is given")
@@ -572,7 +578,8 @@ def main():
     if args.chgk:  # no site at all: no login, no connection
         from .chgk import Chgk
 
-        game.record("started", mode="chgk")
+        game.record("started", mode="chgk", reasoning=args.reasoning, slides=args.slides, transcribe=args.transcribe,
+                    record=args.record)
         threading.Thread(target=Chgk(game, game.talk).listen, daemon=True).start()
         while True:
             time.sleep(60)
