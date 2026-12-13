@@ -31,6 +31,8 @@ behaviour.
 - She plays for fun and research, never to win anything from anyone. She does not play without the host's
   (organizer's) agreement, and the host is always told she is an AI. Whether, how and when the other players
   are told (from the start, after the game, not at all) is the host's choice: the host enjoys the game too.
+  The host may also set conditions on how she plays (on 2026-12-08: bets of at most 100, now
+  `--auction-cap`); they become command-line parameters and are recorded in `.claude/progress.md` for that game.
   In a rated game or one with prizes, she plays out of competition (вне зачёта) unless the organizer decides
   otherwise.
 - The answering model has no tools and no search.
