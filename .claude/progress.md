@@ -264,7 +264,7 @@ question (heard, answered «Компас» at 85, reasoning spoken, answer on ca
 Classic sport ЧГК at a Zoom club: the host shows each question on a shared screen and reads it; teams may go to
 breakout rooms for the minute; answers go to the host in private chat in a 10 s window after it. Other teams hear
 the call, so she says nothing aloud about questions: `--chgk --written --classic --slides` (PR for this branch).
-Permission: Gregory is talking with the organizer; she does not play without it. Who is told she is an AI: the
+Permission: the host agreed (2026-12-13). Who is told she is an AI: the
 host only, by the ЧГК chat intro (written variant); whether to tell the other players is the host's choice
 (Gregory's standing rule, as at every game so far). Recording allowed.
 Still unknown: who collects answers (assumed the meeting's host; `--answer-to` otherwise) and the team name.
