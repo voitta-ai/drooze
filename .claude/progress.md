@@ -268,6 +268,9 @@ Permission: Gregory is talking with the organizer; she does not play without it.
 host, by the ЧГК chat intro (written variant); to be recorded here once the organizer answers. Recording allowed.
 Still unknown: who collects answers (assumed the meeting's host; `--answer-to` otherwise) and the team name.
 Meeting values go on the command line or in `.env`, never in the repo.
+Gregory accepts losing the first of the usual 3 rounds (12 questions each) as the shakedown, instead of a
+rehearsal. Between rounds, check the log (every `chat_answer` sent=true, within ~70 s of the reading's end; no
+`speak` of kind answer/reasoning), fix if needed, and restart: a restart names its forms by its own start time.
 
 ## Next game only
 
