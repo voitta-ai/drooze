@@ -259,6 +259,16 @@ question (heard, answered «Компас» at 85, reasoning spoken, answer on ca
 2026-12-08: the Аукцион bonus-entry breakage mentioned in the host's game report was not caused by her
 (Gregory has it from the host). Her bids were within the agreed cap.
 
+## Club ЧГК game in Zoom (prepared 2026-12-12, for 2026-12-13)
+
+Classic sport ЧГК at a Zoom club: the host shows each question on a shared screen and reads it; teams may go to
+breakout rooms for the minute; answers go to the host in private chat in a 10 s window after it. Other teams hear
+the call, so she says nothing aloud about questions: `--chgk --written --classic --slides` (PR for this branch).
+Permission: Gregory is talking with the organizer; she does not play without it. Who is told she is an AI: the
+host, by the ЧГК chat intro (written variant); to be recorded here once the organizer answers. Recording allowed.
+Still unknown: who collects answers (assumed the meeting's host; `--answer-to` otherwise) and the team name.
+Meeting values go on the command line or in `.env`, never in the repo.
+
 ## Next game only
 
 Ask the host, in her private chat intro, to name her team «Не надо ИИ»:

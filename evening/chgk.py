@@ -3,8 +3,10 @@
 She hears each question (the ЧГК listener, prompts/chgk_listen.md, on the call's sound or its transcript), and
 once it has been read in full answers it with the same answering model and prompt as on the site. With
 --reason-aloud she reads her reasoning out, as a team discusses during the minute; she gives the answer when the host asks for it:
-aloud, and to the host in private chat as a record. Her answer is frozen once given or once the minute is over;
-nothing heard later changes it. While a question is in play the small talk of talk.py keeps quiet.
+aloud, and to the host in private chat as a record. With --written (games where other teams hear the call) she
+never says an answer or reasoning: she sends the answer in private chat before the minute is over, or when the host
+asks for answers, and holds it until she is back in the main room if a breakout room keeps the host out of reach.
+Her answer is frozen once given or once the minute is over; nothing heard later changes it. While a question is in play the small talk of talk.py keeps quiet.
 
 The log uses the site's event names (answer, commit with form chgk:<start HHMM>:<n>), so the summary after the game works
 as it does for a site game. When the host says the game is over she may talk about it.
@@ -32,17 +34,22 @@ HEARD = ears_brain.schema("chgk_heard", {
     "answer_announced": ears_brain.BOOL,
     "withdrawn": ears_brain.BOOL,
     "answer_requested": ears_brain.BOOL,
+    "number": {"type": "integer"},
     "game_over": ears_brain.BOOL,
 })
 # Her reasoning is read out as it is written, so it must sound like her: answer.md is left as it was measured.
 RULES = (QUIZ + " Ведущий читает вопрос вслух; у команды минута на обсуждение. Поле reason она прочитает вслух "
          "команде: пиши его от первого лица, в женском роде («я подумала», «я не уверена»), разговорно, "
          "без списков и скобок, и никогда не упоминай программы, модели, код или данные.")
+# --classic: the rule of sport ЧГК that the agent cannot know from the question alone.
+CLASSIC = " Классическое спортивное ЧГК: слово, которое есть в вопросе, не может быть ответом или его частью."
 NO_SLIDES = (" Слайдов нет: вопрос только прочитан вслух, и перед тобой его запись на слух, возможно с ошибками "
              "расслышивания. Не упоминай слайд или экран.")
 WINDOW = 120  # seconds of the call the listener hears at once
 STEP = 5  # seconds between listens while people talk
 MINUTE = 60  # after the question is read; her answer is frozen then
+WRITTEN_AT = 45  # --written: seconds after the reading ends when she sends her answer unasked (chat takes ~8 s; 60 + 10 s window)
+RETRY = 5  # seconds between tries to send a held written answer
 WAIT_ANSWER = 25  # seconds she waits for her answer when called before it is ready
 SETTLE = 3  # seconds of quiet after the host stops reading before she answers: "complete" comes early on a fragment
 SETTLE_MAX = 15  # but no longer than this after the question was judged complete
@@ -73,6 +80,8 @@ class Chgk:
         self.count = 0
         self.run = time.strftime("%H%M")  # a restart (another round) does not reuse the first one's names
         self.floor = 0  # ears offset: what came before (a closed question, its announced answer) is not heard again
+        self.held = []  # written answers not yet delivered (a breakout room keeps the host out of reach)
+        self.sending, self.tried = False, 0
 
     def heard(self):
         t = self.talk
@@ -121,6 +130,8 @@ class Chgk:
                 self.game.record("question_withdrawn" if got["withdrawn"] else "answer_announced", form=q["form"])
                 self.free()
                 return
+            if q and got.get("number", 0) > 0:
+                q["number"] = got["number"]
             if q and got["answer_requested"] and (q["complete_at"] or q["asked"]) and not q["said"]:
                 self.talk.reply = ""  # her name was said, but for the answer: no small talk before it
                 threading.Thread(target=self.give, args=(q,), daemon=True).start()
@@ -147,16 +158,21 @@ class Chgk:
                 self.count += 1
                 q = self.q = {"form": f"chgk:{self.run}:{self.count}", "text": text, "kind": got["kind"], "complete_at": None,
                               "answer": None, "answering": False, "given": False, "closed": False, "asked": "",
-                              "reasked": False, "said": False}
+                              "reasked": False, "said": False, "number": got.get("number") or 0,
+                              "frame": self.see()}
                 with self.game.lock:
                     self.game.played = True
                     self.game.form = {"name": "chgk", "round": None, "entry": "", "key": q["form"]}  # talk.py keeps quiet
                 self.game.record("question", form=q["form"], text=text, kind=got["kind"], complete=False)
             if got["complete"] and not q["complete_at"] and not q["answering"]:
                 q["complete_at"] = time.time()
+                q["frame"] = self.see() or q["frame"]  # the slide as the reading ends, before any breakout room opens
                 q["answering"] = True
                 self.game.record("question", form=q["form"], text=q["text"], complete=True)
                 threading.Thread(target=self.answer, args=(q,), daemon=True).start()
+
+    def see(self):
+        return self.talk.ears.frame() if self.game.args.slides else None
 
     def free(self):
         """The question is done: small talk may resume (after talk.py's usual pause)."""
@@ -167,9 +183,15 @@ class Chgk:
     def tick(self):
         with self.lock:
             q = self.q
-            if q and q["complete_at"] and not q["given"] and time.time() - q["complete_at"] > MINUTE + 30:
+            if self.game.args.written:  # sent unasked before the minute is over, waiting for it if still thinking
+                if q and q["complete_at"] and not q["said"] and time.time() - q["complete_at"] > WRITTEN_AT:
+                    threading.Thread(target=self.give, args=(q,), daemon=True).start()
+            elif q and q["complete_at"] and not q["given"] and time.time() - q["complete_at"] > MINUTE + 30:
                 q["given"] = True  # nobody asked: frozen as it is, said in chat only
                 threading.Thread(target=self.commit, args=(q, False), daemon=True).start()
+            if self.held and not self.sending and time.time() - self.tried > RETRY:
+                self.sending, self.tried = True, time.time()
+                threading.Thread(target=self.deliver, daemon=True).start()
 
     def answer(self, q):
         settle = time.time()  # let the host finish: the text keeps growing while the listener hears more
@@ -178,10 +200,11 @@ class Chgk:
         with self.lock:
             asked = q["asked"]
             text = q["asked"] = q["text"]
-        frame = self.talk.ears.frame() if self.game.args.slides else None  # the shared screen, in games that use it
+        frame = q["frame"]  # the shared screen, in games that use it (--slides), taken while the question was up
         slides = [slide(text, img=("image/jpeg", frame) if frame else None)]
+        rules = RULES + (CLASSIC if self.game.args.classic else "") + ("" if self.game.args.slides else NO_SLIDES)
         try:
-            got = brain.fill(self.game.model, RULES + ("" if self.game.args.slides else NO_SLIDES), "open", slides)
+            got = brain.fill(self.game.model, rules, "open", slides)
         except Exception as e:
             logging.warning("chgk answering: %s", e)
             got = {"answer": "", "confidence": 0, "reason": ""}
@@ -198,7 +221,7 @@ class Chgk:
         if q["given"] or q["closed"] or not answer or (asked and answer == before) or got.get("confidence", 0) < SURE_ENOUGH:
             return  # silent: nothing to say, too late, or the same version again after a re-read
         reason = (got.get("reason") or "").strip()
-        if reason and self.game.args.reason_aloud:
+        if reason and self.game.args.reason_aloud and not self.game.args.written:
             line = f"{reason} Моя версия: {got.get('answer') or 'пока нет'}."
             self.say(line, "reasoning")
 
@@ -209,6 +232,8 @@ class Chgk:
             if q["said"]:
                 return
             q["said"] = True
+            if q["given"] and self.game.args.written:  # sent in chat already, and nothing is said aloud
+                return
             if q["given"]:  # frozen and sent in chat already: only say it
                 answer = (q["answer"] or {}).get("answer", "").strip()
                 threading.Thread(target=self.say, args=(f"Ответ: {answer}." if answer else "Ответа у меня нет, простите.",
@@ -218,7 +243,7 @@ class Chgk:
         waited = time.time()
         while q["answer"] is None and time.time() - waited < WAIT_ANSWER:
             time.sleep(0.5)
-        self.commit(q, True)
+        self.commit(q, not self.game.args.written)
 
     def commit(self, q, aloud):
         answer = (q["answer"] or {}).get("answer", "").strip()
@@ -230,11 +255,36 @@ class Chgk:
         if answer:
             from drooze import zoom
 
-            sent = zoom.chat(f"{q['form'].rsplit(':', 1)[1]}. Ответ: {answer}")
+            # the number the host gave the question if it was heard, else her own count
+            text = f"Вопрос {q['number'] or q['form'].rsplit(':', 1)[1]}. Ответ: {answer}"
+            if self.game.args.team_name:
+                text = f"«{self.game.args.team_name}». " + text
+            sent = zoom.chat(text, to=self.game.args.answer_to)
             self.game.record("chat_answer", form=q["form"], sent=sent, after=outcome)
+            if not sent and self.game.args.written:  # held until the host can be reached (back from a breakout room)
+                with self.lock:
+                    self.held.append((q["form"], text))
         with self.lock:
             if self.q is q:
                 self.free()
+
+    def deliver(self):
+        """Send the held written answers, oldest first, if the host can be reached now."""
+        from drooze import zoom
+
+        try:
+            while self.held and zoom.state() == "main":
+                form, text = self.held[0]
+                sent = zoom.chat(text, to=self.game.args.answer_to)
+                self.game.record("chat_answer", form=form, sent=sent, held=True)
+                if not sent:
+                    break
+                with self.lock:
+                    self.held.pop(0)
+        except Exception as e:  # the client redraws its windows under us
+            logging.warning("chgk delivering: %s", e)
+        finally:
+            self.sending = False
 
     def say(self, line, kind):
         from .talk import DODGE, HUMAN

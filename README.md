@@ -132,6 +132,9 @@ capture/capturectl stop
 | `--chgk` | a ЧГК game read aloud in the call, no site (`evening/chgk.py`): with `--reason-aloud` she reads her reasoning out during the minute; she gives the answer aloud when the host asks for it and sends it to the host in private chat (implies `--banter`) |
 | `--reason-aloud` | with `--chgk`: read her reasoning out during the minute; without it she thinks silently and only answers when asked. The choice is in the log's `started` event and her chat intro |
 | `--slides` | with `--chgk`: the host shows questions on a shared screen; the screen goes to the answering model with each question. Without it she answers from what she heard only |
+| `--written` | with `--chgk`, for games where other teams hear the call: she never says an answer or reasoning aloud. She sends each answer to the host in private chat about 45 s after the reading ends, or at once when the host asks for answers; from a breakout room, where the host cannot be reached, it is held and sent on return to the main room. Refuses `--reason-aloud` |
+| `--classic` | with `--chgk`: sport ЧГК rules, told to the answering model (a word in the question cannot be the answer or part of it) |
+| `--answer-to NAME` | with `--chgk`: the display name answers go to in private chat (default: the meeting's host). Answers read `«team». Вопрос N. Ответ: ...` with `--team-name`, N as the host numbered it when heard |
 | `--test` | join `ZOOM_TEST_MEETING`, never the game's (`play.sh test` passes it) |
 | `--chat-intro` | introduce her to the host by private Zoom chat |
 | `--team-name NAME` | with `--chat-intro`, ask the host to name her team so (one game's request) |
