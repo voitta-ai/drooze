@@ -28,6 +28,11 @@ behaviour.
 
 - The agent says it is an AI and never claims to be a person. Who is told, and when, is decided per game
   and recorded in `.claude/progress.md`.
+- She plays for fun and research, never to win anything from anyone. She does not play without the host's
+  (organizer's) agreement, and the host is always told she is an AI. Whether, how and when the other players
+  are told (from the start, after the game, not at all) is the host's choice: the host enjoys the game too.
+  In a rated game or one with prizes, she plays out of competition (вне зачёта) unless the organizer decides
+  otherwise.
 - The answering model has no tools and no search.
 - Game sites: send only login and the team's own forms, with the team's own id, within the round's rules,
   rate-limited, with the `EZ_SUBMIT=off` kill switch. These checks live in code (`Site.post`,
