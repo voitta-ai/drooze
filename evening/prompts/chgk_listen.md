@@ -19,7 +19,10 @@ Report the LAST question the host has read out, if its answer has not been annou
   Сыроежкина's version of it).
 - withdrawn: true if the host withdraws CURRENT QUESTION («вопрос снят», «снимаем вопрос»).
 - answer_requested: true if, after a question, the host asks for an answer now: calls a team or Сыроежкина
-  by name for it, says «ваш ответ», «отвечайте» or the like. «Время» alone starts the minute: not a request.
+  by name for it, says «ваш ответ», «отвечайте», «сдаём ответы», «время вышло» or the like. «Время» alone
+  starts the minute: not a request.
+- number: the question's number if the host said it or it is on the shared screen («вопрос номер семь» → 7),
+  else 0.
 - game_over: true if the host says the game is over («игра окончена», «на сегодня всё», thanks everyone for the game).
 Ignore players talking, scores and banter. Сыроежкина is a player: her own lines are not the host's.
 
