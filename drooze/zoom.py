@@ -252,17 +252,27 @@ def chat(text, everyone=False, to=None):
         if not members:
             return False
         click_at(members[0])
+        time.sleep(0.5)
         paste(to)
         time.sleep(2)
-        subprocess.run(["cliclick", "kp:return"])
+        # Return does not pick the suggestion (2026-12-13: the message sat unsent with no recipient): click it
+        picks = [e for e in ax.find(pid(), to) if ax.label(e) != to and ax.label(e).startswith(to)]
+        if not picks:
+            logging.warning("zoom: no chat recipient %r offered", to)
+            return False
+        click_at(picks[0])
         time.sleep(1.5)
     # the input is labelled "Type message here..." or "Message <name> ..."; earlier messages are text areas too
     box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
     if not box:
         return False
     click_at(box[-1])
+    time.sleep(0.3)
     paste(text)
     time.sleep(0.5)
+    activate()  # the Return goes to the front app
     subprocess.run(["cliclick", "kp:return"])
     time.sleep(1)
-    return bool(ax.find(pid(), text[:40]))  # the message now shows in the conversation
+    # sent once the input no longer holds it (its label carries what is typed, so finding the text is not proof)
+    box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
+    return bool(box) and text[:40] not in ax.label(box[-1]) and bool(ax.find(pid(), text[:40]))
