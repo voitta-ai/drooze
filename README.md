@@ -71,7 +71,10 @@ meeting in Zoom too. The Mac must be left alone while she plays: clicks and typi
 2. Zoom on this Mac is hers alone and signed out: host test meetings from another device. One Zoom app
    cannot be in two meetings, and a host on the same Mac pulls her into the host's meeting.
 3. Sound. The agent sets Zoom's microphone to "BlackHole 2ch" and its speaker to "MacBook Pro Speakers"
-   (`MIC` and `SPEAKER` in `drooze/zoom.py`; change `SPEAKER` on a Mac whose speakers have another name).
+   (`MIC` and `SPEAKER` in `drooze/zoom.py`; `ZOOM_SPEAKER` in `.env` names another speaker). Her ears take
+   the call's sound from Zoom itself, not from the speaker, so when the room must stay silent (another
+   device in the same call nearby would echo), a device nobody hears will do, such as a second virtual
+   device (`brew install blackhole-16ch`, then `ZOOM_SPEAKER=BlackHole 16ch`).
    Her own speech needs nothing more: `say` plays straight into BlackHole. To send this Mac's other sound
    into the call as well (a clip, a sound effect), make a Multi-Output Device in Audio MIDI Setup with
    BlackHole 2ch (clock source) and the speakers (drift correction on), and make it the system output.
