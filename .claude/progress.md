@@ -269,6 +269,7 @@ host only, by the ЧГК chat intro (written variant); whether to tell the other
 (Gregory's standing rule, as at every game so far). Recording allowed.
 Still unknown: who collects answers (assumed the meeting's host; `--answer-to` otherwise) and the team name.
 Meeting values go on the command line or in `.env`, never in the repo.
+Plan: rounds 1 and 2 with the listener on the sound, round 3 with `--transcribe` (switched by restarting her between rounds 2 and 3, on Gregory's message to the session, which watches the log and posts a status per question to his Slack DM, answers only in a thread; he does not look before his own team has answered).
 Gregory accepts losing the first of the usual 3 rounds (12 questions each) as the shakedown, instead of a
 rehearsal. Between rounds, check the log (every `chat_answer` sent=true, within ~70 s of the reading's end; no
 `speak` of kind answer/reasoning), fix if needed, and restart: a restart names its forms by its own start time.
