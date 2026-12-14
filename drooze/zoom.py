@@ -1,6 +1,7 @@
 """Drive the Zoom desktop client as a participant: join, mute, speak device, chat, breakout rooms."""
 
 import logging
+import os
 import subprocess
 import time
 
@@ -9,7 +10,9 @@ import ApplicationServices as AS
 from . import ax
 
 MIC = "BlackHole 2ch"  # speech is played into this device, and Zoom listens to it
-SPEAKER = "MacBook Pro Speakers"  # not the system's Multi-Output Device, which would feed the call back into MIC
+# Zoom's speaker: any device but MIC or one that includes it (the system's Multi-Output Device would feed the call
+# back into MIC). Her ears take Zoom's sound from the app, not the device, so a device nobody hears works too.
+SPEAKER = "MacBook Pro Speakers"  # ZOOM_SPEAKER in .env overrides it
 
 
 def pid():
@@ -71,8 +74,9 @@ def popup_entries():
     return []
 
 
-def set_audio_devices(mic=MIC, speaker=SPEAKER):
+def set_audio_devices(mic=MIC, speaker=None):
     """Point Zoom's microphone and speaker at the given devices, from the Audio options menu."""
+    speaker = speaker or os.environ.get("ZOOM_SPEAKER") or SPEAKER
     for section, device in (("Select a microphone", mic), ("Select a speaker", speaker)):
         button = ax.find(pid(), "Audio options", role="AXButton")
         if not button:
