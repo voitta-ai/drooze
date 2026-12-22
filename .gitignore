@@ -4,3 +4,6 @@ __pycache__/
 games/
 evening/avatar/clip*.mp4
 evening/avatar/portrait-1536.png
+# Emacs autosaves and locks: an autosave of .env holds its secrets
+\#*\#
+.#*

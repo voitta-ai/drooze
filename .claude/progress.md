@@ -274,11 +274,18 @@ Gregory accepts losing the first of the usual 3 rounds (12 questions each) as th
 rehearsal. Between rounds, check the log (every `chat_answer` sent=true, within ~70 s of the reading's end; no
 `speak` of kind answer/reasoning), fix if needed, and restart: a restart names its forms by its own start time.
 
-## Next game only
+## Аскеров №164 (2026-12-22)
 
-Ask the host, in her private chat intro, to name her team «Не надо ИИ»:
-`evening/play.sh game --team-name "Не надо ИИ"` (play.sh always passes `--chat-intro`).
-Drop the flag after that game.
+Agreed with the host for this game:
 
-Record the talk before and after the game (#25): ask the host first, since other players are in it; then add
-`--record`. Video goes to `games/<date>-evening/video/` (not committed); the game itself is not recorded.
+- He agreed to her playing, and knows she is an AI. Whether, how and when the other players are told is his choice.
+- The Аукцион cap of 100 still holds (`play.sh` passes `--auction-bid 100 --auction-cap 100`).
+- He approved recording the talk before and after the game (#25): `--record`. Video goes to
+  `games/<date>-evening/video/` (not committed); the game itself is not recorded.
+- Her private chat intro asks him to name her team «Не надо ИИ». This game only: drop `--team-name` afterwards.
+- He says there is one new contest, with pictures, instead of Пары, and wonders how she will do.
+
+Start: `evening/play.sh game --record --team-name "Не надо ИИ"`.
+
+Open before the game: the private chat path (#84). The fix on `chat-fix` has not been confirmed in a meeting,
+and both the intro and the team-name request depend on it. If it is still unconfirmed, Gregory passes them on himself.
