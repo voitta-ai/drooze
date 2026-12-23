@@ -2,7 +2,9 @@
 
 import logging
 import os
+import functools
 import subprocess
+import threading
 import time
 
 import ApplicationServices as AS
@@ -17,6 +19,17 @@ SPEAKER = "MacBook Pro Speakers"  # ZOOM_SPEAKER in .env overrides it
 
 def pid():
     return ax.pid_of("zoom.us")
+
+
+DRIVING = threading.RLock()  # clicks and typing of one task at a time: speaking and chat run in different threads
+
+
+def one_at_a_time(f):
+    @functools.wraps(f)
+    def run(*args, **kwargs):
+        with DRIVING:
+            return f(*args, **kwargs)
+    return run
 
 
 def menu(bar_item, item):
@@ -108,6 +121,7 @@ def muted():
     return None
 
 
+@one_at_a_time
 def set_muted(want):
     """Mute or unmute, and check it took: Zoom 7 can ignore an accessibility press, so a real click follows."""
     for attempt in range(3):
@@ -226,6 +240,7 @@ def chat_tab(prefix):
     return None
 
 
+@one_at_a_time
 def chat(text, everyone=False, to=None):
     """Send a chat message to everyone, or privately to one participant (the host unless named)."""
     if not ax.find(pid(), "Close chat panel", role="AXButton"):
@@ -245,24 +260,47 @@ def chat(text, everyone=False, to=None):
     else:
         new = chat_tab("New chat")
         if not new:
+            logging.warning("zoom: chat: no New chat tab")
             return False
         click_at(new)
         time.sleep(1.5)
         members = ax.find(pid(), "Members to add", role="AXTextArea")
         if not members:
+            logging.warning("zoom: chat: no field for the recipient")
             return False
-        click_at(members[0])
-        paste(to)
+        AS.AXUIElementSetAttributeValue(members[0], "AXValue", to)
         time.sleep(2)
-        subprocess.run(["cliclick", "kp:return"])
+        # Return does not pick the suggestion (2026-12-13: the message sat unsent with no recipient): click it
+        # only the suggestions are labelled cells; the participants list and the video tiles are not
+        picks = [e for e in ax.find(pid(), to, role="AXCell") if ax.label(e).startswith(to)]
+        if not picks:
+            logging.warning("zoom: no chat recipient %r offered", to)
+            return False
+        click_at(picks[0])
         time.sleep(1.5)
     # the input is labelled "Type message here..." or "Message <name> ..."; earlier messages are text areas too
     box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
     if not box:
+        logging.warning("zoom: chat: no message box")
         return False
-    click_at(box[-1])
-    paste(text)
-    time.sleep(0.5)
-    subprocess.run(["cliclick", "kp:return"])
-    time.sleep(1)
-    return bool(ax.find(pid(), text[:40]))  # the message now shows in the conversation
+    # written into the input and sent with its button, not typed: keystrokes go to whichever app is in front, and on
+    # 2026-12-22 that was not always Zoom. This also replaces what a failed attempt left there.
+    if AS.AXUIElementSetAttributeValue(box[-1], "AXValue", text) != 0:
+        logging.warning("zoom: chat: the message box takes no text")
+        return False
+    time.sleep(0.6)
+    send = [e for e in ax.find(pid(), "Send", role="AXButton") if ax.label(e).split(" | ")[0].strip() == "Send"]
+    if not send:
+        logging.warning("zoom: chat: no Send button")
+        return False
+    ax.press(send[0])  # may report failure though it sent: a first message turns the panel into a new conversation
+    # sent once the input no longer holds it (its label carries what is typed) and the conversation shows it
+    for _ in range(8):
+        time.sleep(0.5)
+        box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
+        emptied, shown = bool(box) and text[:40] not in ax.label(box[-1]), bool(ax.find(pid(), text[:40]))
+        if emptied and shown:
+            break
+    if not (emptied and shown):
+        logging.warning("zoom: chat: not sent (input emptied %s, message shown %s)", emptied, shown)
+    return emptied and shown
