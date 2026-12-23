@@ -329,7 +329,9 @@ class Game:
         """Эхо: fifteen pictures, one answer each, all saved together."""
         if not self.tiles:
             return  # the pictures are still loading; they start this again
-        got = brain.fill(self.model, brain.RULES["echo"], "echo", self.tiles + slides, self.saved_text(form))
+        rules = self.talk.explained() if self.talk else None  # the round is new to everyone: she learns it by ear too
+        slides = self.tiles + ([rules] if rules else []) + slides
+        got = brain.fill(self.model, brain.RULES["echo"], "echo", slides, self.saved_text(form))
         old = self.saved.get(form["key"], {}).get("answers") or [""] * 15
         answers = [i["answer"].strip() or o for i, o in zip(got["items"], old)]  # a blank never wipes a saved answer
         self.record("answer", form=form["key"], **got)
