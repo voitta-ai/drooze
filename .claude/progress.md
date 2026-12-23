@@ -282,14 +282,21 @@ Agreed with the host for this game:
 - The Аукцион cap of 100 still holds (`play.sh` passes `--auction-bid 100 --auction-cap 100`).
 - He approved recording the talk before and after the game (#25): `--record`. Video goes to
   `games/<date>-evening/video/` (not committed); the game itself is not recorded.
-- Her private chat intro asks him to name her team «Не надо ИИ». This game only: drop `--team-name` afterwards.
 - He says there is one new contest, with pictures, instead of Пары, and wonders how she will do.
 - Gregory: she plays the new contest rather than sitting it out. It is new to everyone, so it tests something she
   has not done before: learning the rules from the host's explanation, as the human teams do (#87). What we knew
   beforehand, to say so when we write about it: the site's page code has a form for it («Эхо», fifteen pictures,
-  50 points each), and we added support for that form. The task and the pictures were not looked at.
+  100 points each on the night), and we added support for that form. The task and the pictures were not looked at.
 
-Start: `evening/play.sh game --record --team-name "Не надо ИИ"`.
+Played (`evening/play.sh game --record`), code at tag `evening-2026-12-22`. She scored 29,800: fourth of
+13, out of competition (the winner had 32,800). With the same answers, ordering 6 in Преферанс instead of 5 would
+have left her 100 points short of third. Log, readable log and technical notes for the write-up are in the private repo `voitta-ai/drooze-games`,
+under the same tag. The training retrospective comes later; the notes list what it should cover.
 
-Open before the game: the private chat path (#84). The fix on `chat-fix` has not been confirmed in a meeting,
-and both the intro and the team-name request depend on it. If it is still unconfirmed, Gregory passes them on himself.
+- Эхо: all fifteen answers right, saved 11 s after the round opened. Преферанс: 7 of 7.
+- Bug, Выбор: the site shows the five slides again in changing order; `load_slide` appends each showing, the model never
+  sees the slide's number (it is in the key, `V1-1` to `V1-5`) and `KEEP_SLIDES` drops the first showing. She had all
+  five right, then swapped questions 1 and 5.
+- 12 of her 14 replies during the game were dropped as stale.
+- The log does not record the exact model, tool list, search count or cost of an answering call. It should.
+- #84: private chat reached the host in the test meeting (#88). Delivery around breakout rooms is still unchecked.
