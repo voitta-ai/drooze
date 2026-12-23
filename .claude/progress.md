@@ -288,8 +288,9 @@ Agreed with the host for this game:
   beforehand, to say so when we write about it: the site's page code has a form for it («Эхо», fifteen pictures,
   100 points each on the night), and we added support for that form. The task and the pictures were not looked at.
 
-Played (`evening/play.sh game --record`), code at tag `evening-2026-12-22`. She finished fourth, as the host
-announced. Log, readable log and technical notes for the write-up are in the private repo `voitta-ai/drooze-games`,
+Played (`evening/play.sh game --record`), code at tag `evening-2026-12-22`. She scored 29,800: fourth of
+13, out of competition (the winner had 32,800). With the same answers, ordering 6 in Преферанс instead of 5 would
+have left her 100 points short of third. Log, readable log and technical notes for the write-up are in the private repo `voitta-ai/drooze-games`,
 under the same tag. The training retrospective comes later; the notes list what it should cover.
 
 - Эхо: all fifteen answers right, saved 11 s after the round opened. Преферанс: 7 of 7.
