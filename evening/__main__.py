@@ -68,6 +68,7 @@ class Game:
         self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
+        self.home = False  # the title slide (H0) is on show: a form may be open behind it, but nothing is asked yet
         self.played = False  # a form has been open for answers: the game has begun
         self.recorder = None  # with --record: video of the talk before and after the game
         self.over = None  # once the game has ended: a summary of its forms, for talking about it
@@ -121,9 +122,12 @@ class Game:
             name = msg.get("name")
             if name == "single":
                 pages = [(msg.get("id"), msg.get("page_key"))]
+                self.home = msg.get("page_key") == "H0"
             elif name == "multi":
                 pages = [(msg.get(f"id{i}"), msg.get(f"key{i}")) for i in range(1, 7) if msg.get(f"id{i}")]
+                self.home = False
             else:
+                self.home = False
                 self.record("page", name=name, page=msg.get("page"))
                 if name == "echo":  # one push shows the task and all fifteen pictures
                     threading.Thread(target=self.load_echo, daemon=True).start()
@@ -132,6 +136,8 @@ class Game:
                     self.record("game_over")
                 return
             with self.lock:
+                if self.form and not self.blocked and not self.home:
+                    self.played = True
                 self.seq += 1
                 seq, self.seq_at = self.seq, time.time()
             for page, key in pages:
@@ -155,7 +161,7 @@ class Game:
         elif kind == "block":
             with self.lock:
                 was, self.blocked = self.blocked, bool(msg.get("block"))
-                if not self.blocked and self.form:
+                if not self.blocked and self.form and not self.home:
                     self.played = True
                 if self.blocked and not was:
                     self.closed_at = time.time()
@@ -248,7 +254,7 @@ class Game:
             notes = self.talk.notes() if self.talk else None
             if notes:
                 slides.append(notes)
-            if not form or blocked:
+            if not form or blocked or self.home:
                 continue
             try:
                 self.fill(form, slides)

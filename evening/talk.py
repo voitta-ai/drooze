@@ -268,7 +268,7 @@ class Talk:
     def may_talk(self):
         game = self.game
         with game.lock:
-            form_open = game.form is not None and not game.blocked
+            form_open = game.form is not None and not game.blocked and not game.home
             closed_at = game.closed_at
         if self.reply and (time.time() - self.cued >= FRESH or self.cued < closed_at):
             game.record("speak", text=self.reply, outcome="stale")  # too old, or held through a form: let it go
