@@ -245,11 +245,13 @@ def chat(text, everyone=False, to=None):
     else:
         new = chat_tab("New chat")
         if not new:
+            logging.warning("zoom: chat: no New chat tab")
             return False
         click_at(new)
         time.sleep(1.5)
         members = ax.find(pid(), "Members to add", role="AXTextArea")
         if not members:
+            logging.warning("zoom: chat: no field for the recipient")
             return False
         click_at(members[0])
         time.sleep(0.5)
@@ -265,6 +267,7 @@ def chat(text, everyone=False, to=None):
     # the input is labelled "Type message here..." or "Message <name> ..."; earlier messages are text areas too
     box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
     if not box:
+        logging.warning("zoom: chat: no message box")
         return False
     click_at(box[-1])
     time.sleep(0.3)
@@ -275,4 +278,7 @@ def chat(text, everyone=False, to=None):
     time.sleep(1)
     # sent once the input no longer holds it (its label carries what is typed, so finding the text is not proof)
     box = [e for e in ax.find(pid(), role="AXTextArea") if ax.label(e).startswith(("Type message", "Message "))]
-    return bool(box) and text[:40] not in ax.label(box[-1]) and bool(ax.find(pid(), text[:40]))
+    emptied, shown = bool(box) and text[:40] not in ax.label(box[-1]), bool(ax.find(pid(), text[:40]))
+    if not (emptied and shown):
+        logging.warning("zoom: chat: not sent (input emptied %s, message shown %s)", emptied, shown)
+    return emptied and shown
