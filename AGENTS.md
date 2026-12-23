@@ -22,7 +22,8 @@ behaviour.
   environment, never written into `.env` or any file. Load `~/.bash_profile` before running.
 - Zoom meeting values and the team login live in `.env` only. The game meeting is for games; tests use
   `ZOOM_TEST_MEETING` (`evening/play.sh test`).
-- Game logs go under `games/` (gitignored) and stay out of commits.
+- Game logs go under `games/` (gitignored) and stay out of commits here. When Gregory decides to publish one, a copy
+  with names and identifiers blanked goes to `voitta-ai/drooze-logs`; blank it before its first commit there.
 
 ## Conduct the code must keep
 
