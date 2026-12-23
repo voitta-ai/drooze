@@ -290,8 +290,9 @@ Agreed with the host for this game:
 
 Played (`evening/play.sh game --record`), code at tag `evening-2026-12-22`. She scored 29,800: fourth of
 13, out of competition (the winner had 32,800). With the same answers, ordering 6 in Преферанс instead of 5 would
-have left her 100 points short of third. Log, readable log and technical notes for the write-up are in the private repo `voitta-ai/drooze-games`,
-under the same tag. The training retrospective comes later; the notes list what it should cover.
+have left her 100 points short of third. The log with names blanked is public in `voitta-ai/drooze-logs`
+under the same tag, and the technical notes under `evening-2026-12-22-report`. The untouched originals are kept
+privately; `voitta-ai/drooze-games` is archived. The training retrospective comes later; the notes list what it should cover.
 
 - Эхо: all fifteen answers right, saved 11 s after the round opened. Преферанс: 7 of 7.
 - Bug, Выбор: the site shows the five slides again in changing order; `load_slide` appends each showing, the model never
