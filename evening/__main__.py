@@ -68,7 +68,9 @@ class Game:
         self.min_seq = 0  # pushes older than this belong to an earlier question
         self.form = None  # the open form: name, round, entry, key
         self.blocked = False
-        self.home = False  # the title slide (H0) is on show: a form may be open behind it, but nothing is asked yet
+        # nothing is asked yet: a form may be open, but no slide other than the title (H0) has been shown, only
+        # perhaps the table. ЧГК mode has no site and no slides.
+        self.home = not args.chgk
         self.played = False  # a form has been open for answers: the game has begun
         self.recorder = None  # with --record: video of the talk before and after the game
         self.over = None  # once the game has ended: a summary of its forms, for talking about it
@@ -127,7 +129,8 @@ class Game:
                 pages = [(msg.get(f"id{i}"), msg.get(f"key{i}")) for i in range(1, 7) if msg.get(f"id{i}")]
                 self.home = False
             else:
-                self.home = False
+                if name == "echo":
+                    self.home = False
                 self.record("page", name=name, page=msg.get("page"))
                 if name == "echo":  # one push shows the task and all fifteen pictures
                     threading.Thread(target=self.load_echo, daemon=True).start()
