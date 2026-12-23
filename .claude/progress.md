@@ -284,6 +284,10 @@ Agreed with the host for this game:
   `games/<date>-evening/video/` (not committed); the game itself is not recorded.
 - Her private chat intro asks him to name her team «Не надо ИИ». This game only: drop `--team-name` afterwards.
 - He says there is one new contest, with pictures, instead of Пары, and wonders how she will do.
+- Gregory: she plays the new contest rather than sitting it out. It is new to everyone, so it tests something she
+  has not done before: learning the rules from the host's explanation, as the human teams do (#87). What we knew
+  beforehand, to say so when we write about it: the site's page code has a form for it («Эхо», fifteen pictures,
+  50 points each), and we added support for that form. The task and the pictures were not looked at.
 
 Start: `evening/play.sh game --record --team-name "Не надо ИИ"`.
 
