@@ -62,6 +62,7 @@ class Game:
         self.lock = threading.Lock()
         self.dirty = threading.Event()
         self.slides = []  # (sequence, slide) shown since the last form closed
+        self.tiles = []  # Эхо: its task and pictures, once the server has shown them
         self.seq = 0
         self.seq_at = 0  # when the latest slide push came
         self.min_seq = 0  # pushes older than this belong to an earlier question
@@ -92,7 +93,7 @@ class Game:
                 elif e["event"] in ("commit", "would_save"):  # would_save: what --observe would have saved
                     body = e["body"]
                     vals = [body[k] for k in ("val1", "val2", "val3", "val4", "val5") if body.get(k)]
-                    saved[e["form"]] = body.get("value") or body.get("pairs_text") or "; ".join(vals) or body
+                    saved[e["form"]] = body.get("value") or body.get("pairs_text") or "; ".join(vals or body.get("answers") or []) or body
                     if e["form"] in latest:
                         answers[e["form"]] = latest[e["form"]]  # a save follows the answer it carries
                 elif e["event"] == "slide" and (e.get("key") or "").endswith("_answer"):
@@ -124,6 +125,8 @@ class Game:
                 pages = [(msg.get(f"id{i}"), msg.get(f"key{i}")) for i in range(1, 7) if msg.get(f"id{i}")]
             else:
                 self.record("page", name=name, page=msg.get("page"))
+                if name == "echo":  # one push shows the task and all fifteen pictures
+                    threading.Thread(target=self.load_echo, daemon=True).start()
                 if name == "trophy" and self.over is None:  # the final standings: the game is over
                     self.over = self.summary()
                     self.record("game_over")
@@ -178,14 +181,7 @@ class Game:
         except Exception as e:
             self.record("slide_failed", page=page, key=key, error=str(e))
             return
-        image_file = None
-        if slide["image"]:
-            image_file = os.path.join(self.day, "slides", f"{page}-{key or 'x'}".replace("/", "_") + ".img")
-            os.makedirs(os.path.dirname(image_file), exist_ok=True)
-            with open(image_file, "wb") as f:
-                f.write(slide["image"][1])
-        self.record("slide", page=page, key=key, title=slide["title"], top_title=slide["top_title"],
-                    text=slide["text"], image=image_file)
+        self.log_slide(page, key, slide)
         if (key or "").endswith("_answer"):
             return  # the announced answer: logged for scoring, never shown to the model as a question
         with self.lock:
@@ -195,6 +191,29 @@ class Game:
             self.slides.sort(key=lambda s: s[0])
             del self.slides[:-KEEP_SLIDES]
         self.dirty.set()
+
+    def load_echo(self):
+        """Эхо: the task and the pictures are shown to the model together, not one by one as they load. They are kept
+        apart from the other slides, which a closing form clears."""
+        try:
+            tiles = self.site.echo_tiles()
+        except Exception as e:
+            self.record("slide_failed", page="echo", key="EC", error=str(e))
+            return
+        for page, key, slide in tiles:
+            self.log_slide(page, key, slide)
+        self.tiles = [slide for _, _, slide in tiles]
+        self.dirty.set()
+
+    def log_slide(self, page, key, slide):
+        image_file = None
+        if slide["image"]:
+            image_file = os.path.join(self.day, "slides", f"{page}-{key or 'x'}".replace("/", "_") + ".img")
+            os.makedirs(os.path.dirname(image_file), exist_ok=True)
+            with open(image_file, "wb") as f:
+                f.write(slide["image"][1])
+        self.record("slide", page=page, key=key, title=slide["title"], top_title=slide["top_title"],
+                    text=slide["text"], image=image_file)
 
     # -- the team's login --------------------------------------------------------------------------
 
@@ -257,6 +276,8 @@ class Game:
             return self.save(form, body)
         if name == "pair":
             return self.pairs(form, slides)
+        if name == "echo":
+            return self.echo(form, slides)
         if name in TEXT_FORMS:
             module = "genium" if name.startswith("genium") else "sprint" if name.startswith("sprint") else name
             need = "open"
@@ -304,6 +325,17 @@ class Game:
         self.record("answer", form=form["key"], rows=rows, letters=letters, items=got["items"], reason=got["reason"])
         self.save(form, {"name": "pair_set", "module": "pair", "round": 0, "pairs_text": "".join(letters)})
 
+    def echo(self, form, slides):
+        """Эхо: fifteen pictures, one answer each, all saved together."""
+        if not self.tiles:
+            return  # the pictures are still loading; they start this again
+        got = brain.fill(self.model, brain.RULES["echo"], "echo", self.tiles + slides, self.saved_text(form))
+        old = self.saved.get(form["key"], {}).get("answers") or [""] * 15
+        answers = [i["answer"].strip() or o for i, o in zip(got["items"], old)]  # a blank never wipes a saved answer
+        self.record("answer", form=form["key"], **got)
+        if any(answers):
+            self.save(form, {"name": "echo_set", "answers": answers})
+
     def reveal_now(self, clue, confidence):
         """Answer a riddle at this clue if sure enough, or at the last clue if the bet is worth more than nothing."""
         plus = [int(x) for x in self.site.config.get("calc.REVEAL_PLUS", "1000,700,300,200,100").split(",")]
@@ -347,6 +379,8 @@ class Game:
             return None
         if "val1" in held:
             return "; ".join(f"{n}: {held.get(f'val{n}') or '—'}" for n in range(1, 6))
+        if "answers" in held:
+            return "; ".join(f"{n}: {a or '—'}" for n, a in enumerate(held["answers"], 1))
         return str(held.get("value", ""))
 
     @staticmethod
@@ -357,6 +391,8 @@ class Game:
             return " ".join(re.sub(r"[^\w\s]", " ", str(v).lower().replace("ё", "е")).split())
         if "val1" in value:
             return [norm(value.get(f"val{n}", "")) for n in range(1, 6)]
+        if "answers" in value:
+            return [norm(a) for a in value["answers"]]
         v = value.get("value", value.get("pairs_text", ""))
         if isinstance(v, str) and len(v) == 10 and re.fullmatch(r"([A-DTF][01]){5}", v):
             return [v[i:i + 2] for i in range(0, 10, 2)]
@@ -387,12 +423,14 @@ class Game:
             if self.blocked or not self.form or self.form["key"] != form["key"]:
                 return self.record("too_late", form=form["key"], body=body)
         wire = {k: v for k, v in body.items() if not (body["name"] == "pair_set" and k in ("module", "round"))}
-        reply = self.site.save(wire)
+        reply = self.site.echo_save(body["answers"]) if body["name"] == "echo_set" else self.site.save(wire)
         if reply[0] != "#SUCCESS#":
             return self.record("commit_failed", form=form["key"], body=body, reply=reply)
         self.saved[form["key"]] = value
         if body["name"] == "pair_set":  # read back the way the site's own page does
             held = self.site.post({"team_id": self.site.team_id, "name": "pair_set", "pairs_text": ""})
+        elif body["name"] == "echo_set":
+            held = self.site.echo_read()
         else:
             held = self.site.read({k: v for k, v in body.items() if k in ("name", "module", "round", "value", "reveal_id", "bet")})
         self.record("commit", form=form["key"], body=body, reply=reply, held=held)
@@ -422,6 +460,10 @@ class Game:
                 return "Выбор is five answers, each a letter and a 0/1 double flag"
         if name == "pair_set" and not 0 < len(body.get("pairs_text", "")) <= 30:
             return "pairs are one letter per row"
+        if name == "echo_set":
+            answers = body.get("answers") or []
+            if len(answers) != 15 or not any(answers) or any(not isinstance(a, str) or len(a) > 200 for a in answers):
+                return "Эхо is fifteen answers of at most 200 characters, not all blank"
         return None
 
     # -- Zoom --------------------------------------------------------------------------------------
