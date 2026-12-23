@@ -75,7 +75,7 @@ class Site:
             except Exception as e:
                 logging.warning("site: reconnect: %s", e)
 
-    def _game(self, msg):
+    def _game(self, msg, *_):  # the server adds an event id after the message (seen since 2026-12-22)
         if isinstance(msg, str):
             msg = json.loads(msg)
         if msg.get("type") == "start_game":

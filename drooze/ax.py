@@ -50,6 +50,8 @@ def walk(element, depth=0, limit=40):
 
 
 def windows(pid):
+    if pid is None:  # the app is not running, or still opening
+        return []
     return attr(AS.AXUIElementCreateApplication(pid), "AXWindows") or []
 
 
