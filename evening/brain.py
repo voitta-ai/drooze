@@ -61,7 +61,7 @@ SCHEMAS = {
     "choice2": five({"type": "string", "enum": ["T", "F"]}),
     "auction": five(STR),
 }
-PAIRS = schema("pairs", {"items": {"type": "array", "items": item(STR)}, "reason": STR})
+LIST = schema("list", {"items": {"type": "array", "items": item(STR)}, "reason": STR})
 ONE = schema("one", {"answer": STR, "reason": STR, "confidence": INT})
 
 
@@ -219,8 +219,9 @@ def fill(model, rules, need, slides, saved=None):
     if saved:
         text += (f"\nУже сдано: {saved}\nГде твой ответ по смыслу тот же, повтори сданный дословно, не переформулируй; "
                  "меняй только то, что действительно изменилось.\n")
-    got = model.ask(text, images, {**SCHEMAS, "pairs": PAIRS}.get(need, ONE))
-    if "items" in got:  # exactly five, whatever the model returned
+    got = model.ask(text, images, {**SCHEMAS, "pairs": LIST, "echo": LIST}.get(need, ONE))
+    if "items" in got and need != "pairs":  # exactly as many as the form has, whatever the model returned
+        size = 15 if need == "echo" else 5
         blank = {"choice1": "A", "choice2": "T"}.get(need, "")
-        got["items"] = (got["items"] + [{"answer": blank, "confidence": 0}] * 5)[:5]
+        got["items"] = (got["items"] + [{"answer": blank, "confidence": 0}] * size)[:size]
     return got

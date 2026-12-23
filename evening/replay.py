@@ -162,6 +162,7 @@ def main():
     game.site = Stub(events, src)
     talk = Talk.__new__(Talk)  # only its memory of the host's remarks: no ears, no voice
     talk.heard = []
+    talk.rules = []
     game.talk = talk
 
     ask = game.model.ask

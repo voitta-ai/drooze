@@ -30,6 +30,7 @@ from . import brain
 IDLE_SCENE = "Сыроежкина"  # OBS scenes: her idle loop, and the talking loop shown while she speaks
 TALK_SCENE = "Сыроежкина говорит"
 LISTEN_WINDOW = 60  # seconds of sound heard at once
+RULES_FOR = 1500  # seconds the rules explained aloud are kept: the explanation, then the round itself
 LISTEN_EVERY = 10  # while people talk on without a pause
 PAUSE = 0.8  # seconds of quiet that end a remark: hearing starts then, not on a fixed beat
 FRESH = 15  # seconds a reply stays worth saying; after that the moment has passed
@@ -55,7 +56,7 @@ AS_TEXT = ("Вместо звука ниже дана автоматическа
            "без пометок, кто говорит, с возможными искажениями имён и редких слов (например, «Сыроежки» — скорее всего "
            "«Сыроежкина»). Всё, что дальше сказано про звук или запись, относится к этой расшифровке; кто говорит, "
            "понимай по смыслу и по тому, как люди представляются.\n\n")
-HEARD = brain.schema("heard", {"host_said": brain.STR, "waiting": {"type": "boolean"},
+HEARD = brain.schema("heard", {"host_said": brain.STR, "rules": brain.STR, "waiting": {"type": "boolean"},
                                "by_name": {"type": "boolean"}, "follow_up": {"type": "boolean"},
                                "said_to_her": brain.STR, "speaker": brain.STR, "names": brain.STR,
                                "reply": brain.STR, "new_facts": brain.STR,
@@ -119,6 +120,7 @@ class Talk:
 
             self.transcript = Transcript(self.ears)
         self.heard = []  # what the host said lately that bears on the answers
+        self.rules = []  # (when, what) the host explained of a contest's rules; kept when a form opens, unlike heard
         self.waiting = False
         self.cued = 0  # when someone last spoke to her; she speaks only after that
         self.reply = ""  # what she will say to whoever last spoke to her
@@ -138,6 +140,14 @@ class Talk:
             return None
         return {"kind": "text", "title": "Ведущий сказал вслух (недавно, по порядку)", "top_title": "",
                 "text": "\n".join(self.heard[-4:]), "page_key": "", "image": None}
+
+    def explained(self):
+        """The rules the host explained aloud lately, as one pseudo-slide for the answering model; None if none."""
+        lately = [text for at, text in self.rules if time.time() - at < RULES_FOR]
+        if not lately:
+            return None
+        return {"kind": "text", "title": "Правила, как их объяснил вслух ведущий (по порядку, с повторами)", "top_title": "",
+                "text": "\n".join(lately), "page_key": "", "image": None}
 
     def note(self, said):
         """Keep a host remark for the answering model. A re-transcription of one already kept (the same words
@@ -234,6 +244,10 @@ class Talk:
             said = got["host_said"].strip()
             if said and self.note(said):
                 self.game.dirty.set()
+            rules = got["rules"].strip()
+            if rules and rules not in [text for _, text in self.rules]:
+                self.rules = (self.rules + [(time.time(), rules)])[-20:]
+                self.game.dirty.set()
             for name in (n.strip() for n in got["names"].split(",")):
                 if name and name not in self.names:
                     self.names = (self.names + [name])[-20:]
@@ -242,7 +256,7 @@ class Talk:
             got["addressed"] = got["by_name"] or (got["follow_up"] and self.spoken and time.time() - self.spoken < FOLLOW_UP)
             if got["addressed"] and got["reply"].strip() and start >= self.heard_from:
                 self.reply, self.reply_facts, self.cued = got["reply"].strip(), got["new_facts"].strip(), time.time()
-            if said or got["addressed"] or got["said_to_her"] or got["announced"].strip():  # announced: log only, for the key
+            if said or rules or got["addressed"] or got["said_to_her"] or got["announced"].strip():  # announced: log only, for the key
                 self.game.record("heard", **got)
             else:
                 logging.info("heard nothing for her (%.1f s)", time.time() - last_at)
@@ -254,7 +268,7 @@ class Talk:
     def may_talk(self):
         game = self.game
         with game.lock:
-            form_open = game.form is not None and not game.blocked
+            form_open = game.form is not None and not game.blocked and not game.home
             closed_at = game.closed_at
         if self.reply and (time.time() - self.cued >= FRESH or self.cued < closed_at):
             game.record("speak", text=self.reply, outcome="stale")  # too old, or held through a form: let it go
