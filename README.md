@@ -202,6 +202,10 @@ anything up. She is held to the same line:
   are built and where to look for the twist. It never holds a question, an answer or a fact taken from
   a past game. Those would be notes brought to the table, which is retrieval, not memory. The trainer
   coaches between games only; during a game nobody helps her.
+- **She remembers how she played, never what was asked.** A player goes home knowing that they ordered too few in
+  Преферанс, and orders more next time. So in games with bets we keep a log of her bets, their results and what other
+  bets would have earned (`evening/STRATEGY.md`), and set the next game's bets from it. Questions, topics and
+  answers stay out of it: that would be a question database. The answering model never sees the log.
 - **How she plays is never hidden from the host.** The host knows she is an AI and how she plays; asked in
   the call whether she searched, she answers truthfully.
 
@@ -268,6 +272,7 @@ Everything it hears and does is logged under `games/<date>/`.
 | `evening/bets.py` | other bet policies scored on a game's answers, after a game |
 | `evening/practice.py` | practice session between games: past keyed questions, answered again and graded |
 | `evening/ablate.py` | which techniques in `associations.md` help: each left out, on the questions it targets |
+| `evening/STRATEGY.md` | her bets and their results, game by game; never questions or answers |
 | `evening/PRACTICE.md` | practice log: method, packs, results |
 | `evening/prompts/associations.md` | technique learned in practice (never past questions or answers) |
 | `evening/make_avatar.py` | her portrait, clips and the OBS scene |
