@@ -61,7 +61,7 @@ class Game:
         self.site = Site(self.on_event)
         self.lock = threading.Lock()
         self.dirty = threading.Event()
-        self.slides = []  # (sequence, slide) shown since the last form closed
+        self.slides = []  # ((push, place in the push), slide) shown since the last form closed
         self.tiles = []  # Эхо: its task and pictures, once the server has shown them
         self.seq = 0
         self.seq_at = 0  # when the latest slide push came
@@ -143,8 +143,8 @@ class Game:
                     self.played = True
                 self.seq += 1
                 seq, self.seq_at = self.seq, time.time()
-            for page, key in pages:
-                threading.Thread(target=self.load_slide, args=(seq, page, key), daemon=True).start()
+            for place, (page, key) in enumerate(pages):
+                threading.Thread(target=self.load_slide, args=((seq, place), page, key), daemon=True).start()
         elif kind == "answer":
             name = msg.get("name")
             with self.lock:
@@ -180,7 +180,7 @@ class Game:
         is not made from them. The slide push that came with the form (just before it, or after it) stays.
         Called with the lock held."""
         self.min_seq = self.seq if time.time() - self.seq_at <= WITH_FORM else self.seq + 1
-        self.slides = [(seq, slide) for seq, slide in self.slides if seq >= self.min_seq]
+        self.slides = [(seq, slide) for seq, slide in self.slides if seq[0] >= self.min_seq]
         if self.talk:
             self.talk.heard = []
 
@@ -194,9 +194,13 @@ class Game:
         if (key or "").endswith("_answer"):
             return  # the announced answer: logged for scoring, never shown to the model as a question
         with self.lock:
-            if seq < self.min_seq:
+            if seq[0] < self.min_seq:
                 return  # it finished loading after a newer question's form opened
-            self.slides.append((seq, slide))
+            # the site pushes a page again after a reconnection: the slide is shown once, at its latest place
+            again = [s for s, old in self.slides if key and old["page_key"] == key]
+            if any(s > seq for s in again):
+                return
+            self.slides = [s for s in self.slides if s[0] not in again] + [(seq, slide)]
             self.slides.sort(key=lambda s: s[0])
             del self.slides[:-KEEP_SLIDES]
         self.dirty.set()
