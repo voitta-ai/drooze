@@ -26,6 +26,11 @@ for a model player". Discussion: issue #14.
 | [7475](https://gotquestions.online/pack/7475) Кубок Бесконечности, 3-й этап | 2026-10-31 | 33 | held out |
 | [7440](https://gotquestions.online/pack/7440) КРАФТ №12 | 2026-09-05 | 34 | held out |
 | [7439](https://gotquestions.online/pack/7439) Открытый чемпионат Чехии — 2026 | 2026-10-03 | 102 | held out |
+| [7477](https://gotquestions.online/pack/7477) 12 часов полёта | 2026-08-31 to 12-01 | 30 | held out, round 3 |
+| [7482](https://gotquestions.online/pack/7482) КРАФТИК №6 | 2026-09-26 to 11-03 | 31 | held out, round 3 |
+| [7483](https://gotquestions.online/pack/7483) «В пыли этой планеты» | 2026-09-06 to 10-09 | 33 | held out, round 3 |
+| [7484](https://gotquestions.online/pack/7484) XXIV ОВСЧ, 2 этап | 2026-12-09 to 12-21 | 32 | held out, round 3 |
+| [7485](https://gotquestions.online/pack/7485) Борисфен 16: Борщаговка | 2026-09-27 to 12-06 | 34 | held out, round 3 |
 
 ## Results
 
@@ -53,6 +58,24 @@ Two checks afterwards:
 
 Draft 2 is in `associations.md` (#65). Since it was chosen on 7475, 7440 and 7439, those packs no longer count as
 held out for later decisions.
+
+### Round 3 (2026-12-23)
+
+Coaching on her misses in recent games, not on ЧГК packs. Three changes were drafted: a
+longer "say it aloud" line (also write it down, and look for a known phrase a letter or two away), and two new
+techniques (start from the one association everybody has with a named person; an early version may be only part of the
+answer, to be joined with the next clue). Held-out 7477, 7482, 7483, 7484, 7485 (160 questions, 3 runs, Claude only,
+both arms at the same time, no failed answers):
+
+| | right | per run | wrong at 80+ confidence |
+|---|---|---|---|
+| current guidance | 433/480 (90%) | 146, 143, 144 | 16 |
+| draft 3 | 420/480 (88%) | 142, 139, 139 | 20 |
+
+The draft was better on 4 questions and worse on 14 (two-sided sign test, p = 0.03). **Rejected**; `associations.md` is
+unchanged. The judge graded a few near-identical answers differently, in both directions. ЧГК questions hardly test
+clues that come one at a time, which is where two of the changes came from, so this says nothing about Разоблачение.
+These five packs no longer count as held out.
 
 ### Per-technique ablation
 

@@ -13,6 +13,7 @@ import base64
 import json
 import logging
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -203,12 +204,18 @@ def pairs(model, rows, slides):
     return out, got
 
 
+FIVE_KEY = re.compile(r"[VA]\d-([1-5])$")  # Выбор and Аукцион: the slide's key holds its question's number
+
+
 def fill(model, rules, need, slides, saved=None):
     """Fill one form. need is a NEED key; slides are Site.slide() results, oldest first; saved is what is already
     saved in this form, so an answer that means the same comes back word for word and is not saved again."""
     listing, images = [], []
     for n, s in enumerate(slides, 1):
         head = " / ".join(x for x in (s["top_title"], s["title"]) if x) or "(без заголовка)"
+        number = FIVE_KEY.match(s.get("page_key") or "")
+        if number:
+            head = f"вопрос {number[1]} бланка / {head}"
         text = s["text"] or ("(только картинка)" if s["image"] else "(пусто)")
         if s["image"]:
             images.append(s["image"])
