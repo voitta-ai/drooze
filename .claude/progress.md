@@ -291,13 +291,14 @@ Agreed with the host for this game:
 Played (`evening/play.sh game --record`), code at tag `evening-2026-12-22`. She scored 29,800: fourth of
 13, out of competition (the winner had 32,800). With the same answers, ordering 6 in Преферанс instead of 5 would
 have left her 100 points short of third. The log with names blanked is public in `voitta-ai/drooze-logs`
-under the same tag, and the technical notes under `evening-2026-12-22-report`. The untouched originals are kept
+under the same tag, and the technical notes under `evening-2026-12-22-report-2`. The untouched originals are kept
 privately; `voitta-ai/drooze-games` is archived. The training retrospective comes later; the notes list what it should cover.
 
 - Эхо: all fifteen answers right, saved 11 s after the round opened. Преферанс: 7 of 7.
-- Bug, Выбор: the site shows the five slides again in changing order; `load_slide` appends each showing, the model never
-  sees the slide's number (it is in the key, `V1-1` to `V1-5`) and `KEEP_SLIDES` drops the first showing. She had all
-  five right, then swapped questions 1 and 5.
+- Bug, Выбор: ours, not the site's. The site sends the five slides as one page and sends it again after each of our
+  reconnections. `on_event` loads them in parallel under one sequence number, so `load_slide` keeps them in the order
+  they finish loading. The model never sees the slide's number (it is in the key, `V1-1` to `V1-5`), and `KEEP_SLIDES`
+  drops the first showing. She had all five right, then swapped questions 1 and 5.
 - 12 of her 14 replies during the game were dropped as stale.
 - The log does not record the exact model, tool list, search count or cost of an answering call. It should.
 - #84: private chat reached the host in the test meeting (#88). Delivery around breakout rooms is still unchecked.
