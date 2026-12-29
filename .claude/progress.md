@@ -1,3 +1,27 @@
+# Now (2026-12-29)
+
+Keep this section current: update and commit it whenever the state changes, and before a session ends. The sections below
+are the history. What cannot be public yet is in `games/HANDOFF.md` (gitignored, on Gregory's Mac); read both to resume.
+
+**Done since Аскеров №164**
+
+- #93, #94: the Выбор and Аукцион slides are kept in the site's order, and the model sees each question's number.
+- Practice round 3 for the shared heuristics was rejected: it did worse on fresh packs (`evening/PRACTICE.md`).
+- A first test of a team of different models (#95): the final answer did not improve. The talk lifts the teammates, but
+  Claude as captain talks over right answers, and Jev did worse than the captain. The code is on the branch `team`, local.
+
+**Next**
+
+1. #95: a captain who sees the versions without names and must say what is wrong with the favourite before answering.
+   Try it on the recorded talk, then prove it on fresh packs. Proposed, waiting for Gregory's decision.
+2. #90, what is left: the default Преферанс order (Gregory decides), a record of model, tools and cost for each answering
+   call, talking during the game, and a replay of Выбор with the answering model.
+
+**Watch out**
+
+- Top up OpenRouter before a game or more team runs: without credit she cannot hear music or video.
+- The practice jury sometimes grades the same answer both ways. Grade each distinct answer once and share the verdict.
+
 # Др. Уз: handoff
 
 ## Task

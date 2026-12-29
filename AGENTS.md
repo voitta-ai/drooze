@@ -5,6 +5,10 @@ and `evening/` (Сыроежкина, «Вечерний Зум» on its game si
 `.claude/progress.md` is the running handoff (state, guardrails, what is next). Read both before changing
 behaviour.
 
+Keep the handoff current: whenever the state changes, and before a session ends, update the "Now" section at the top of
+`.claude/progress.md` and commit it. What cannot be public goes in `games/HANDOFF.md` instead, which has its own local
+git repo inside `games/`; commit it there. Never copy from the second to the first without checking it may be public.
+
 ## Git
 
 - The repo directory stays on `master`. Every branch gets its own worktree in the sibling
